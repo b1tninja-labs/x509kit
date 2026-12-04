@@ -565,6 +565,15 @@ fn openssl_fixtures_match_the_captured_openssl_text() {
             other => panic!("{other:?}"),
         };
         assert_eq!(key, e.key, "{}", e.file);
+        // The curve of the two EC fixtures, as OpenSSL's text names it (`prime256v1`, `secp384r1`).
+        if let KeyKind::Ec { curve: Some(curve) } = c.spki().kind() {
+            let want = if e.file == "gentime.der" {
+                oids::SECP384R1
+            } else {
+                oids::SECP256R1
+            };
+            assert!(oids::is(&curve, want), "{}", e.file);
+        }
         assert_eq!(c.tbs.extensions.iter().count(), e.extensions, "{}", e.file);
         assert!(
             c.tbs

@@ -1,16 +1,4 @@
 //! Ignored stubs for the open rows of `ROADMAP.md` (ext_more). Fill a stub in when its row is built; never delete it.
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::doc_markdown,
-    clippy::explicit_iter_loop,
-    clippy::items_after_statements,
-    clippy::needless_pass_by_value,
-    clippy::redundant_clone,
-    clippy::too_many_lines,
-    clippy::cast_sign_loss,
-    clippy::similar_names,
-    clippy::many_single_char_names
-)]
 
 #[test]
 #[ignore = "not implemented: policy mappings structure"]

@@ -85,3 +85,29 @@ fn arcs_beyond_u64_are_displayed_when_they_fit_128_bits() {
     assert_eq!(oids::name(&oid), None);
     assert!(!oids::is(&oid, &[2, 5]));
 }
+
+#[test]
+fn every_entry_matches_the_captured_openssl_name() {
+    // `tests/data/oid_oracle.tsv`: for each table entry, the dotted arcs, this crate's name, and the name
+    // `openssl asn1parse -genstr OID:<dotted>` (OpenSSL 3.5.6) gave. The pairs were compared by eye once
+    // (docs/notes/oracles.md): every OpenSSL name is the same object (a few differ in spelling: `prime256v1` for
+    // `secp256r1`, `X509v3 Key Usage` for `id-ce-keyUsage`). The test fails when an arc in the table changes.
+    let text = String::from_utf8(common::fixture("oid_oracle.tsv")).unwrap();
+    let mut seen = 0;
+    for line in text.lines() {
+        let cols: Vec<&str> = line.split('\t').collect();
+        assert_eq!(cols.len(), 3, "{line}");
+        let entry = TABLE
+            .iter()
+            .find(|k| k.name == cols[1])
+            .unwrap_or_else(|| panic!("{line}"));
+        let dotted: Vec<String> = entry.arcs.iter().map(u64::to_string).collect();
+        assert_eq!(dotted.join("."), cols[0], "{}", cols[1]);
+        assert!(
+            !cols[2].is_empty() && !cols[2].starts_with(|c: char| c.is_ascii_digit()),
+            "{line}"
+        );
+        seen += 1;
+    }
+    assert_eq!(seen, TABLE.len());
+}

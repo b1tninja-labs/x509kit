@@ -25,3 +25,13 @@ certificates are self-signed. No protocol fact was taken from OpenSSL.
 - **Non-ASCII subject.** Git Bash on Windows re-encoded an `ë` passed on the command line; `-utf8` with the bytes built by
   `printf` fixed it (`utf8.der`). OpenSSL's RFC 2253 text writes non-ASCII as hex escapes; this crate prints the character.
 - Epoch seconds in `tests/reader.rs` and `tests/time.rs` come from Python's `calendar.timegm`.
+
+## OID table cross-check
+
+`tests/data/oid_oracle.tsv` lists, for each of the 82 table entries, the dotted arcs, this crate's name, and the name
+`openssl asn1parse -genstr OID:<dotted>` printed (OpenSSL 3.5.6). OpenSSL's own table knows every one of the 82 arcs
+and names the same object (19 names are spelt identically; the rest differ in style, for example `X509v3 Key Usage` for
+`id-ce-keyUsage`, `prime256v1` for `secp256r1`, `ED25519` for `id-Ed25519`); this was compared by eye once. The arcs were
+read from the RFC text, not from OpenSSL. `oids::every_entry_matches_the_captured_openssl_name` fails when an arc changes.
+Limit: the check is independent only for the arcs OpenSSL registers (all of them here); a transposed pair of arcs that
+OpenSSL also registers with a different name would be seen only by the eye comparison.
