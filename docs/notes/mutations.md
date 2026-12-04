@@ -37,3 +37,22 @@ before any padding matters); one mutant that changed nothing. The sweeps in `tes
 renderer (shown above) but did not find an unreachable branch.
 
 Not mutated: berkit (not this repository), and `derived_id` pins beyond the SHA-1 constant.
+
+## Key accessors, stand-alone SPKI reader and RFC 4514 escaper (2026-12-04)
+
+33 mutants, one at a time, each applied once and reverted (`CARGO_TARGET_DIR=D:/temp/x509req-mut-target`, 120 s cap, harness
+`D:/temp/x509req-mut/run.py`, outside the repository); every one was killed by a test of `tests/keys.rs` or `tests/escape.rs`
+(some also by `names::` or `algorithms::`), none survived, none timed out:
+
+| Mutant | Killed by |
+|---|---|
+| RSA NULL parameter check removed; RSA or EC algorithm check removed | `keys::rsa_refuses_parameters_other_than_null...`, `ec_refuses_parameters...` |
+| zero accepted; negative accepted (separately) | `keys::rsa_key_bits_are_one_minimal_sequence...` |
+| magnitude strips a lone zero; exponent magnitude taken from the modulus | `keys::rsa_magnitudes_drop_exactly_one_pad_octet` |
+| unused bits allowed; empty key allowed | `keys::ec_point_form...`, `rsa_key_bits...` |
+| hybrid `06`/`07` accepted; `03` refused; compressed and uncompressed swapped | `keys::ec_point_form...`, `ec_keys_equal...`, `rfc_7468_figure_15...` |
+| secp384r1 mapped to secp256r1; secp521r1 left unknown | `keys::ec_curves_are_named...`, `the_curve_enum_covers...` |
+| EC parameter tag unchecked; RSA key not checked as SEQUENCE; INTEGER tag unchecked; extra integer allowed | the matching `keys::` refusal test |
+| error offset base dropped; `offset_in` always 0; absent-parameter offset changed | `keys::rsa_error_offsets...`, `ec_refuses_parameters...` |
+| trailing octets accepted by `decode`; policy limits ignored by `decode_with` | `keys::a_stand_alone_spki_decodes_exactly...`, `..._refuses_what_is_not...` |
+| escaper: C1 range removed; hex in lower case; `#` rule at the end; `+` or `;` unescaped; leading or trailing space unescaped; NUL unescaped; C1 as one octet; write error ignored | `escape::` tests (and `names::rfc_4514_escapes...` for the older rules) |

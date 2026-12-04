@@ -1,9 +1,20 @@
 //! Ignored stubs for the open rows of `ROADMAP.md` (`algorithms`). Fill a stub in when its row is built; never delete it.
 
+mod common;
+
+use common::fixture;
+
+/// The RSA row, filled in: the RFC 5280 C.1 certificate's key through the certificate reader. The full set of
+/// `RSAPublicKey` rules (parameters, integer forms, bit string) is in `keys::rsa_*`.
 #[test]
-#[ignore = "not implemented: rsa public key decoder"]
 fn rsa_public_key_decoder() {
-    unimplemented!();
+    let der = fixture("rfc5280_c1.der");
+    let cert = x509kit::read(&der).unwrap();
+    let key = cert.tbs.spki.rsa_public_key().unwrap();
+    assert_eq!(key.exponent, [0x01, 0x00, 0x01]);
+    assert_eq!(key.modulus_magnitude().len(), 128);
+    assert_eq!(key.modulus[0], 0, "the top bit of the modulus is set");
+    assert_eq!(&key.modulus[1..], key.modulus_magnitude());
 }
 
 #[test]

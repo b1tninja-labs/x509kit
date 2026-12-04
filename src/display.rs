@@ -78,8 +78,9 @@ impl Display for Iso<'_> {
 /// type, or one with no UTF-8 string form here, as `#` and the hexadecimal of its encoding (2.4).
 ///
 /// Values are escaped as 2.4 says: a leading space or `#`, a trailing space, and `"` `+` `,` `;` `<` `>` `\`
-/// get a backslash, and so do the control characters U+0000 to U+001F and U+007F (as a backslash and two hex
-/// digits), which the RFC allows ("other characters may be escaped") and a terminal needs. A string value that
+/// get a backslash, and so do the control characters U+0000 to U+001F, U+007F and U+0080 to U+009F (as a backslash and
+/// two hex digits per UTF-8 octet), which the RFC allows ("other characters may be escaped") and a terminal needs
+/// (see [`escape_rfc4514`]). A string value that
 /// is not valid for its type prints in the `#` form instead of failing. `TeletexString` has no mapping here and
 /// prints in the `#` form.
 ///
@@ -195,18 +196,55 @@ fn write_decoded(
 }
 
 fn write_escaped(f: &mut Formatter<'_>, chars: impl Iterator<Item = char> + Clone) -> fmt::Result {
+    escape_chars(f, chars)
+}
+
+/// Write `value` as an RFC 4514 2.4 `AttributeValue` string: the escapes [`Rfc4514`] applies, for a string that
+/// is already text.
+///
+/// A space or `#` at the start, a space at the end, and each of `"` `+` `,` `;` `<` `>` `\` get a backslash;
+/// every control character gets a backslash and two upper-case hexadecimal digits per UTF-8 octet: U+0000 to
+/// U+001F and U+007F as one escape (`\00`), the C1 controls U+0080 to U+009F as two (`\C2\85`). RFC 4514 2.4
+/// requires only the null; "other characters may be escaped", and the controls are escaped here because U+009B
+/// is the 8-bit control sequence introducer of a terminal. Nothing else changes, and `=` is not escaped.
+///
+/// **Display only.** An empty string writes nothing.
+///
+/// # Errors
+///
+/// Whatever `out` returns.
+pub fn escape_rfc4514(value: &str, out: &mut impl Write) -> fmt::Result {
+    escape_chars(out, value.chars())
+}
+
+/// [`escape_rfc4514`] as a [`Display`] value.
+#[derive(Clone, Copy, Debug)]
+pub struct Escaped<'a>(pub &'a str);
+
+impl Display for Escaped<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        escape_rfc4514(self.0, f)
+    }
+}
+
+fn escape_chars(out: &mut impl Write, chars: impl Iterator<Item = char> + Clone) -> fmt::Result {
     let count = chars.clone().count();
     for (i, c) in chars.enumerate() {
         let (first, last) = (i == 0, i + 1 == count);
         match c {
-            ' ' if first || last => f.write_str("\\ ")?,
-            '#' if first => f.write_str("\\#")?,
+            ' ' if first || last => out.write_str("\\ ")?,
+            '#' if first => out.write_str("\\#")?,
             '"' | '+' | ',' | ';' | '<' | '>' | '\\' => {
-                f.write_char('\\')?;
-                f.write_char(c)?;
+                out.write_char('\\')?;
+                out.write_char(c)?;
             }
-            '\u{0}'..='\u{1f}' | '\u{7f}' => write!(f, "\\{:02X}", c as u8)?,
-            _ => f.write_char(c)?,
+            '\u{0}'..='\u{1f}' | '\u{7f}' | '\u{80}'..='\u{9f}' => {
+                let mut buf = [0u8; 4];
+                for b in c.encode_utf8(&mut buf).bytes() {
+                    write!(out, "\\{b:02X}")?;
+                }
+            }
+            _ => out.write_char(c)?,
         }
     }
     Ok(())

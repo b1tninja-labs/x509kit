@@ -72,6 +72,17 @@ pub enum StructureKind {
     NothingPresent,
     /// A `GeneralName` choice with a tag outside the nine alternatives.
     UnknownGeneralName,
+    /// A key accessor was called on a key of another algorithm (for example `rsa_public_key` on an EC key).
+    WrongKeyAlgorithm,
+    /// The `AlgorithmIdentifier` parameters are not the ones the algorithm's specification requires (RSA: `NULL`;
+    /// `id-ecPublicKey`: a `namedCurve` object identifier).
+    KeyParameters,
+    /// The `subjectPublicKey` BIT STRING is empty or has unused bits, where the key encoding is whole octets.
+    KeyBitString,
+    /// The first octet of an elliptic curve point is not `02`, `03` or `04`. RFC 5480 2.2.
+    PointFormat,
+    /// An `INTEGER` that must be greater than zero (an RSA modulus or public exponent) is zero or negative.
+    NotPositive,
 }
 
 impl Error {
@@ -120,6 +131,11 @@ impl fmt::Display for StructureKind {
             Self::IpAddressLength => "iPAddress has a length this extension does not allow",
             Self::NothingPresent => "no component is present",
             Self::UnknownGeneralName => "unknown GeneralName alternative",
+            Self::WrongKeyAlgorithm => "the key is of another algorithm",
+            Self::KeyParameters => "algorithm parameters are not the ones this key type requires",
+            Self::KeyBitString => "the key bit string is empty or has unused bits",
+            Self::PointFormat => "elliptic curve point does not start with 02, 03 or 04",
+            Self::NotPositive => "integer is zero or negative",
         })
     }
 }

@@ -5,12 +5,14 @@ use berkit::bitstring::BitString;
 use berkit::oid::ObjectIdentifier;
 use berkit::tlv::Tlv;
 
+use crate::der::parse_exact;
 use crate::der::{
     BIT_STRING, OBJECT_IDENTIFIER, finished, inside, is_sequence, is_universal, kids, pull, take,
     unexpected,
 };
 use crate::error::Error;
 use crate::oids;
+use crate::policy::Policy;
 
 /// `AlgorithmIdentifier`: an object identifier and one optional parameter element.
 /// RFC 5280 A.1 (`AlgorithmIdentifier`).
@@ -92,6 +94,30 @@ pub enum KeyKind<'a> {
 }
 
 impl<'a> SubjectPublicKeyInfo<'a> {
+    /// Read a stand-alone DER `SubjectPublicKeyInfo`, the content of a `PUBLIC KEY` PEM block (RFC 7468 13),
+    /// under [`Policy::STRICT`]: exactly one element, so empty input, truncation and trailing octets are errors.
+    /// RFC 5280 4.1.2.7 and A.1 (`SubjectPublicKeyInfo`). Offsets in an error count from the first octet of
+    /// `encoding`. The key bits are not decoded: see
+    /// [`rsa_public_key`](Self::rsa_public_key) and [`ec_public_key`](Self::ec_public_key).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Der`] for an encoding berkit refuses (DER only), [`Error::Structure`] when the elements are not
+    /// an `AlgorithmIdentifier` and a `BIT STRING`.
+    pub fn decode(encoding: &'a [u8]) -> Result<Self, Error> {
+        Self::decode_with(encoding, &Policy::STRICT)
+    }
+
+    /// [`decode`](Self::decode) with the limits of `policy`. None of the three deviation flags concerns this
+    /// structure.
+    ///
+    /// # Errors
+    ///
+    /// As [`decode`](Self::decode).
+    pub fn decode_with(encoding: &'a [u8], policy: &Policy) -> Result<Self, Error> {
+        spki(&parse_exact(encoding, &policy.limits)?)
+    }
+
     /// Classify the key by its algorithm object identifier.
     #[must_use]
     pub fn kind(&self) -> KeyKind<'a> {

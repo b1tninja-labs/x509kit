@@ -10,13 +10,14 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 - `policy.rs`: `Policy` (strict by default; the three deviations and the limits).
 - `name.rs`: `Name`, `Rdn`, `Attribute`, `AttributeValue`, the `SET OF` order check.
 - `time.rs`: `Time`, `Validity`, calendar arithmetic.
-- `spki.rs`: `AlgorithmIdentifier`, `SubjectPublicKeyInfo`, `KeyKind`.
+- `spki.rs`: `AlgorithmIdentifier`, `SubjectPublicKeyInfo` (with the stand-alone `decode`), `KeyKind`.
+- `keys.rs`: `RsaPublicKey`, `EcPublicKey`, `Curve`, `PointForm` and the typed key accessors of `SubjectPublicKeyInfo`.
 - `ext.rs`: `Extensions`, `Extension`, `ParsedExtension`, `Decoded`, duplicate detection.
 - `extvals.rs`: the typed extension values (basicConstraints, keyUsage, extKeyUsage, key identifiers, name
   constraints, policies, CRL distribution points, authority information access).
 - `general_name.rs`: `GeneralName` and `GeneralNames`.
 - `oids.rs`: the well-known object identifier table.
-- `display.rs`: display-only text (RFC 4514 names, dotted decimal, hex, ISO time).
+- `display.rs`: display-only text (RFC 4514 names and the public escaper, dotted decimal, hex, ISO time).
 - `der.rs`, `error.rs`: crate-private helpers and the error types.
 
 ## Tests (`tests/`)
@@ -30,6 +31,7 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). Ignore
 
 - `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
+- `keys.md`: the stand-alone SPKI reader, the RSA and EC key accessors and the RFC 4514 escaper added for the `tlskit-pki` adapter.
 - `mutations.md`: the mutants applied to prove the tests can fail, and the survivors.
 - `names.md`: names, the SET OF decision and the RFC 4514 renderer.
 - `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.
