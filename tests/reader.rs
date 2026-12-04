@@ -327,6 +327,15 @@ fn key_kinds_follow_the_algorithm_object_identifier() {
         other => panic!("{other:?}"),
     }
     // EC parameters that are not an object identifier: the key is EC, the curve unknown.
+    // A tag that is not OBJECT IDENTIFIER whose contents happen to be a valid arc list is not a curve.
+    let disguised = with(alg(
+        oids::ID_EC_PUBLIC_KEY,
+        Some(&octets(&oid_contents(oids::SECP384R1))),
+    ));
+    assert_eq!(
+        read(&disguised).unwrap().spki().kind(),
+        KeyKind::Ec { curve: None }
+    );
     let nullparams = with(alg(oids::ID_EC_PUBLIC_KEY, Some(&null())));
     assert_eq!(
         read(&nullparams).unwrap().spki().kind(),
