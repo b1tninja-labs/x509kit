@@ -1,4 +1,4 @@
-//! Ignored stubs for the open rows of `ROADMAP.md` (names_more). Fill a stub in when its row is built; never delete it.
+//! Ignored stubs for the open rows of `ROADMAP.md` (`names_more`). Fill a stub in when its row is built; never delete it.
 
 #[test]
 #[ignore = "not implemented: rfc 4514 arcs above 128 bits"]
