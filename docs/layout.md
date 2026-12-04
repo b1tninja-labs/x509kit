@@ -30,6 +30,7 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). Ignore
 
 - `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
+- `mutations.md`: the mutants applied to prove the tests can fail, and the survivors.
 - `names.md`: names, the SET OF decision and the RFC 4514 renderer.
 - `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.
 - `policy.md`: the three policy flags and the limits.
