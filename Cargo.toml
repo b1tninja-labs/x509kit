@@ -8,6 +8,12 @@ license = "Apache-2.0"
 readme = "README.md"
 publish = false # remove once the name is confirmed free: python names.py --crates x509kit
 
+# First-party sibling path dependency only, no crates.io dependency of any kind. `berkit` (BER and DER reader) is the
+# portfolio's own crate, a sibling checkout at ../berkit (the portfolio convention, as tlskit declares it); see
+# docs/notes/dependencies.md and AGENTS.md.
+[dependencies]
+berkit = { path = "../berkit/crates/berkit" }
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

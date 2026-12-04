@@ -1,8 +1,41 @@
 # Crate layout
 
-A single crate: `Cargo.toml`, `src/lib.rs`, `tests/`.
+A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency, `berkit` (see
+`docs/notes/dependencies.md`). Read `AGENTS.md` first.
 
-- Library code lives under `src/`; keep `lib.rs` to module declarations and re-exports.
-- Integration tests live in `tests/` and use only the public API. Unit tests sit beside the code in
-  `#[cfg(test)]` modules.
-- Lints are configured in the manifest (`[lints]`), not with `#![...]` attributes scattered in files.
+## Modules (`src/`)
+
+- `lib.rs`: module declarations and re-exports only.
+- `cert.rs`: `read`, `read_with`, `Certificate`, `TbsCertificate`, `Version`.
+- `policy.rs`: `Policy` (strict by default; the three deviations and the limits).
+- `name.rs`: `Name`, `Rdn`, `Attribute`, `AttributeValue`, the `SET OF` order check.
+- `time.rs`: `Time`, `Validity`, calendar arithmetic.
+- `spki.rs`: `AlgorithmIdentifier`, `SubjectPublicKeyInfo`, `KeyKind`.
+- `ext.rs`: `Extensions`, `Extension`, `ParsedExtension`, `Decoded`, duplicate detection.
+- `extvals.rs`: the typed extension values (basicConstraints, keyUsage, extKeyUsage, key identifiers, name
+  constraints, policies, CRL distribution points, authority information access).
+- `general_name.rs`: `GeneralName` and `GeneralNames`.
+- `oids.rs`: the well-known object identifier table.
+- `display.rs`: display-only text (RFC 4514 names, dotted decimal, hex, ISO time).
+- `der.rs`, `error.rs`: crate-private helpers and the error types.
+
+## Tests (`tests/`)
+
+Integration tests use only the public API. `tests/common/mod.rs` is a small DER writer for building and breaking
+certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). Ignored stubs for the open rows are in
+`algorithms.rs`, `crl.rs`, `ext_more.rs`, `names_more.rs` and `oracles_more.rs`. `roadmap_rows.rs`, `nostd.rs` and
+`docs_sync.rs` check the matrix, the build constraints and the documentation.
+
+## Notes (`docs/notes/`)
+
+- `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
+- `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
+- `names.md`: names, the SET OF decision and the RFC 4514 renderer.
+- `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.
+- `policy.md`: the three policy flags and the limits.
+- `porting.md`: the history of intent of `x509read`, and what changed on the way.
+- `robustness.md`: the hostile-input sweeps and the bounds.
+- `roadmap-rows.md`: what the matrix check reads.
+- `time.md`: validity arithmetic.
+
+Lints are configured in the manifest (`[lints]`), not with `#![...]` attributes scattered in files.

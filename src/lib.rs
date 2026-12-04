@@ -1,15 +1,40 @@
-//! A first-party Rust X.509 certificate and CRL reader with typed extensions (RFC 5280 structures), no I/O and no third-party dependency, built on berkit; reads and displays, never decides trust.
+//! A first-party X.509 certificate reader with typed extensions (RFC 5280 structures), built on berkit's DER
+//! parser. No I/O, no allocation, no third-party dependency.
+//!
+//! [`read`] calls berkit for identifier and length octets (X.690 10.1), walks the `Certificate` of RFC 5280
+//! 4.1 by tag, and returns slices the input already holds. It reads and displays; it does not check a
+//! signature, decide trust, compare names or read PEM. A [`Policy`] decides the three places where real encoders
+//! disagree with DER; the default is strict.
+//!
+//! The typed decoders ([`ParsedExtension::decode`], [`extvals`]) return structure only. The [`display`] module
+//! renders names and values as text for people: its output is **display only** and is never a comparison key.
+//!
+//! ```
+//! assert!(x509kit::read(&[]).is_err());
+//! ```
 
-/// The name of this crate, as Cargo knows it.
-#[must_use]
-pub const fn name() -> &'static str {
-    env!("CARGO_PKG_NAME")
-}
+#![no_std]
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn name_is_the_package_name() {
-        assert_eq!(super::name(), "x509kit");
-    }
-}
+mod cert;
+mod der;
+pub mod display;
+mod error;
+mod ext;
+pub mod extvals;
+mod general_name;
+mod name;
+pub mod oids;
+mod policy;
+mod spki;
+mod time;
+
+pub use berkit::bitstring::BitString;
+pub use berkit::oid::{Arc, ObjectIdentifier};
+pub use cert::{Certificate, TbsCertificate, Version, read, read_with};
+pub use error::{Error, Structure, StructureKind};
+pub use ext::{Decoded, Extension, ExtensionIter, Extensions, ParsedExtension};
+pub use general_name::{GeneralName, GeneralNameIter, GeneralNames};
+pub use name::{Attribute, AttributeValue, Attributes, Name, Rdn, Rdns};
+pub use policy::Policy;
+pub use spki::{AlgorithmIdentifier, KeyKind, SubjectPublicKeyInfo};
+pub use time::{Civil, Time, TimeKind, Validity, civil_from_days, days_from_civil};
