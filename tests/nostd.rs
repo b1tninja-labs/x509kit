@@ -151,7 +151,7 @@ fn ci_checks_the_berkit_sibling_out_beside_the_repository() {
     // The manifest says `../berkit/crates/berkit`, so every job that runs cargo needs the sibling at `../berkit`.
     let manifest = read("Cargo.toml");
     assert!(manifest.contains("berkit = { path = \"../berkit/crates/berkit\" }"));
-    let ci = read(".github/workflows/ci.yml");
+    let ci = read(".github/workflows/ci.yml").replace("\r\n", "\n");
     // A job starts at a line indented by exactly two spaces and ending in a colon.
     let mut jobs: Vec<String> = Vec::new();
     let after_jobs = ci
