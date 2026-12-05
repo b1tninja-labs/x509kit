@@ -15,6 +15,9 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 - `ext.rs`: `Extensions`, `Extension`, `ParsedExtension`, `Decoded`, duplicate detection.
 - `extvals.rs`: the typed extension values (basicConstraints, keyUsage, extKeyUsage, key identifiers, name
   constraints, policies, CRL distribution points, authority information access).
+- `extvals_more.rs`: the later extension decoders (policyMappings, policyConstraints, inhibitAnyPolicy, privateKeyUsagePeriod,
+  subjectDirectoryAttributes, noRevAvail), the policy qualifiers (`PolicyQualifierInfo::typed`), `smtp_utf8_mailbox`,
+  `AlgorithmIdentifier::is_unsigned`; subjectInfoAccess and freshestCRL reuse the `extvals` types.
 - `general_name.rs`: `GeneralName` and `GeneralNames`.
 - `oids.rs`: the well-known object identifier table.
 - `display.rs`: display-only text (RFC 4514 names and the public escaper, dotted decimal, hex, ISO time).
@@ -23,8 +26,8 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 ## Tests (`tests/`)
 
 Integration tests use only the public API. `tests/common/mod.rs` is a small DER writer for building and breaking
-certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). Ignored stubs for the open rows are in
-`algorithms.rs`, `crl.rs`, `ext_more.rs`, `names_more.rs` and `oracles_more.rs`. `roadmap_rows.rs`, `nostd.rs` and
+certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_more.rs` and `ext_more_hostile.rs` test the M4 decoders. Ignored stubs for the open rows are in
+`algorithms.rs`, `crl.rs`, `names_more.rs` and `oracles_more.rs`. `roadmap_rows.rs`, `nostd.rs` and
 `docs_sync.rs` check the matrix, the build constraints and the documentation.
 
 ## Notes (`docs/notes/`)

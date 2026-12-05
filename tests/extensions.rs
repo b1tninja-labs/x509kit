@@ -236,15 +236,23 @@ fn unknown_and_not_yet_decoded_extensions_stay_raw() {
     let critical = c.tbs.extensions.find(&[1, 2, 3, 98]).unwrap();
     assert!(critical.critical);
     assert_eq!(critical.value, null().as_slice());
-    // Policy mappings, constraints and inhibitAnyPolicy are defined but not decoded yet: raw, not an error.
+    // Policy mappings, constraints and inhibitAnyPolicy were raw until `tests/ext_more.rs`; they decode now.
     for arcs in [
         oids::POLICY_MAPPINGS,
         oids::POLICY_CONSTRAINTS,
         oids::INHIBIT_ANY_POLICY,
     ] {
         let e = c.tbs.extensions.find(arcs).unwrap();
-        assert_eq!(e.decode(&P).unwrap(), Decoded::Raw);
+        assert_ne!(e.decode(&P).unwrap(), Decoded::Raw);
     }
+    // A defined extension this crate does not decode (a CRL extension, cRLNumber) stays raw, not an error.
+    let (crl_oid, crl_value) = (oid_contents(oids::CRL_NUMBER), int(7));
+    let crl_number = x509kit::ParsedExtension {
+        oid: x509kit::ObjectIdentifier::decode(&crl_oid, berkit::Mode::Der).unwrap(),
+        critical: false,
+        value: &crl_value,
+    };
+    assert_eq!(crl_number.decode(&P).unwrap(), Decoded::Raw);
     // Every extension of the fixture is parsed and decodes without error.
     for e in &c.tbs.extensions {
         let Extension::Parsed(p) = e else { panic!() };

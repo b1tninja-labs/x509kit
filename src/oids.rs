@@ -53,6 +53,10 @@ table! {
     INVALIDITY_DATE, "id-ce-invalidityDate", [2, 5, 29, 24];
     ANY_POLICY, "anyPolicy", [2, 5, 29, 32, 0];
     ANY_EXTENDED_KEY_USAGE, "anyExtendedKeyUsage", [2, 5, 29, 37, 0];
+    NO_REV_AVAIL, "id-ce-noRevAvail", [2, 5, 29, 56];
+    ID_ON_SMTP_UTF8_MAILBOX, "id-on-SmtpUTF8Mailbox", [1, 3, 6, 1, 5, 5, 7, 8, 9];
+    ID_ALG_UNSIGNED, "id-alg-unsigned", [1, 3, 6, 1, 5, 5, 7, 6, 36];
+    ID_RDNA_UNSIGNED, "id-rdna-unsigned", [1, 3, 6, 1, 5, 5, 7, 25, 1];
     AUTHORITY_INFO_ACCESS, "id-pe-authorityInfoAccess", [1, 3, 6, 1, 5, 5, 7, 1, 1];
     SUBJECT_INFO_ACCESS, "id-pe-subjectInfoAccess", [1, 3, 6, 1, 5, 5, 7, 1, 11];
     QT_CPS, "id-qt-cps", [1, 3, 6, 1, 5, 5, 7, 2, 1];

@@ -23,12 +23,12 @@ Nothing here quotes a specification. `tests/docs_sync.rs` fails when an RFC name
 | RFC 7468, Textual Encodings of PKIX, PKCS, and CMS Structures (2015-04, PROPOSED STANDARD, current) | The `PUBLIC KEY` label, the input of the stand-alone SPKI reader | **Status:** `rfc_info` (1 verified erratum, not on §13). **Read:** §13 (lines 748-762: the encoded data MUST be a BER, DER preferred, `SubjectPublicKeyInfo`; Figure 15 is a secp384r1 key, used as a test vector). This crate reads DER only: a BER-only public key is an error. **Unread:** the rest |
 | RFC 8017, PKCS #1 v2.2 (2016-11, INFORMATIONAL, current) | The pkcs-1 arc, RSA signature identifiers, RSASSA-PSS and MGF1 identifiers | **Read:** appendix C (`RFC 8017 §Appendix C "ASN.1 Module"`, lines 3866-3935). **Read (2026-12-04):** A.1 (lines 3030-3198: rsaEncryption parameters SHALL be NULL), A.1.1 (lines 3047-3084: `RSAPublicKey ::= SEQUENCE { modulus INTEGER, publicExponent INTEGER }`, no sign or size rule stated; positivity is this crate's rule). **Unread:** A.2.3 (PSS parameters) |
 | RFC 8410, Algorithm Identifiers for Ed25519, Ed448, X25519 and X448 (current) | The four identifiers | **Grep:** §3 lines 211-214 (`RFC 8410 §3 "Curve25519 and Curve448 Algorithm Identifiers"`). **Unread:** the parameter and key-length rules |
-| RFC 6818, Updates to the X.509 PKI Profile (2013-01, current) | Policy qualifier encodings (open rows) | **Status:** updates RFC 5280; 1 verified erratum. Not read |
-| RFC 9549, Internationalization Updates to RFC 5280 (2024-03, current) | Open rows | **Status:** updates RFC 5280, obsoletes RFC 8399. Not read |
-| RFC 9598, Internationalized Email Addresses in X.509 Certificates (2024-05, current) | Open rows | **Status:** updates RFC 5280, obsoletes RFC 8398. Not read |
+| RFC 6818, Updates to the X.509 PKI Profile (2013-01, current) | explicitText encodings of the user notice qualifier | **Status:** updates RFC 5280; 1 verified erratum (eid 9264, editorial, §6 section numbers). **Read (2026-12-05):** §3 (`RFC 6818 §3 "Update to RFC 5280, Section 4.2.1.4: "Certificate Policies""`): CAs SHOULD use UTF8String; VisibleString and BMPString are acceptable but less preferred; CAs MUST NOT use IA5String; this changes what a CA writes, not what the ASN.1 allows, so `DisplayText` keeps all four. **Unread:** §2, §4 to §8 |
+| RFC 9549, Internationalization Updates to RFC 5280 (2024-03, current) | dNSName and email name forms | **Status:** updates RFC 5280, obsoletes RFC 8399; 1 erratum on file, 0 verified. **Read (2026-12-05):** §2 (lines 140-333, `RFC 9549 lines 140-333`): replacement text for RFC 5280 §7.2 to §7.5; IDNs appear as A-labels in the IA5String `dNSName`, an email address with a non-ASCII local part goes in `SmtpUTF8Mailbox`; no ASN.1 is defined. **Unread:** §1, §3 |
+| RFC 9598, Internationalized Email Addresses in X.509 Certificates (2024-05, current) | `SmtpUTF8Mailbox` | **Status:** updates RFC 5280, obsoletes RFC 8398; no errata. **Read (2026-12-05):** §3 (`RFC 9598 §3 "Name Definitions"`: `id-on-SmtpUTF8Mailbox` is `{ id-on 9 }`, UTF8String SIZE (1..MAX), no BOM), Appendix A (`RFC 9598 §Appendix A "ASN.1 Module"`: `id-on` is `{ id-pkix 8 }`, so 1.3.6.1.5.5.7.8.9), Appendix B (the 45-octet otherName example, used as a test vector). **Unread:** §4 to §8 (IDNA, matching, name constraints) |
 | RFC 9618, Updates to X.509 Policy Validation (2024-08, current) | A validator's concern (`certpath`); named for completeness | **Status:** updates RFC 5280. Not read |
-| RFC 9608, No Revocation Available (2024-06, current) | Open row | **Status:** updates RFC 5280. Not read |
-| RFC 9925, Unsigned X.509 Certificates (2026-02, current) | Open row | **Status:** updates RFC 5280. Not read |
+| RFC 9608, No Revocation Available (2024-06, current) | noRevAvail | **Status:** updates RFC 5280; 1 erratum on file, 0 verified. **Read (2026-12-05):** §2 to §5 (`RFC 9608 lines 166-265`: `id-ce-noRevAvail` is `{ id-ce 56 }`, syntax NULL, `0500` in DER, non-critical, not in a CA certificate; §3 lists the extensions it must not accompany; §5 the module). **Unread:** §6 |
+| RFC 9925, Unsigned X.509 Certificates (2026-02, current) | id-alg-unsigned and the placeholder issuer | **Status:** updates RFC 5280; no errata. **Read (2026-12-05):** §3 and §4 (`RFC 9925 lines 131-255`: `id-alg-unsigned` is `{1 3 6 1 5 5 7 6 36}`, parameters MUST be omitted, signatureValue a zero-length BIT STRING, placeholder issuer `id-rdna-unsigned` `{1 3 6 1 5 5 7 25 1}` with a zero-length UTF8String, `1.3.6.1.5.5.7.25.1=#0C00` in RFC 4514 text), Appendix A (`RFC 9925 lines 418-463`). **Unread:** §1, §5, §6 |
 | RFC 8398 and RFC 8399 (2018-05) | none | **OBSOLETE** (by RFC 9598 and RFC 9549). Never cite |
 | RFC 3174, US Secure Hash Algorithm 1 (SHA1) (2001-09) and RFC 6234 (which updates it) | The row-id hash in `tests/roadmap_rows.rs` | The test was copied verbatim from `certpath`, whose sources record RFC 3174 §4 to §6.1 and §7.3 as read; **this work did not re-read them.** The RFC 3174 §7.3 vectors pass. RFC 6234: status only (by certpath) |
 
@@ -37,6 +37,23 @@ Nothing here quotes a specification. `tests/docs_sync.rs` fails when an RFC name
 | Document | State |
 |---|---|
 | X.680 (02/2021) and X.690 (02/2021) | `itu_read` failed on 2026-12-04: "the index ... has schema version 1; this primarysource reads version 2". **Nothing was read.** Clause numbers in code comments and in the matrix (X.690 §10.1, §10.2, §11.2.2, §11.5, §11.6, §8.14.3; X.680 §31.2.7) are ported from berkit's own notes and are **unverified** here. The behaviour they describe was checked against OpenSSL output and berkit's tests instead: an encoded DEFAULT FALSE, the SET OF ordering of whole encodings, the explicit tag on the `Name` choice in `directoryName`, and a named bit list without trailing zero bits |
+
+## Read for the M4 extensions
+
+Read through `rfc_read` on 2026-12-05 for `src/extvals_more.rs`; the `cite:` labels `rfc_cite` returned are given. RFC 5280 is
+read in full for each section named, beyond the earlier entry above.
+
+| Section | Used for |
+|---|---|
+| RFC 5280 §A.2 (`RFC 5280 §A.2 "Implicitly Tagged Module, 1988 Syntax"`) | `PolicyMappings`, `PolicyConstraints`, `SkipCerts`, `InhibitAnyPolicy`, `PrivateKeyUsagePeriod`, `SubjectDirectoryAttributes`, `CPSuri`, `UserNotice`, `NoticeReference`, `DisplayText`, `SubjectInfoAccessSyntax`, `FreshestCRL` |
+| RFC 5280 §A.1 (`Attribute`, paragraph 19) | `values SET OF AttributeValue`, "at least one value is required" |
+| RFC 5280 §4.2.1.4 (`RFC 5280 §4.2.1.4 "Certificate Policies"`), erratum 3579 editorial | the qualifiers, `explicitText` (paragraphs 8 to 12) |
+| RFC 5280 §4.2.1.5 (`RFC 5280 §4.2.1.5 "Policy Mappings"`) | the pair, no mapping to or from anyPolicy (a validator's rule) |
+| RFC 5280 §4.2.1.8 (`RFC 5280 §4.2.1.8 "Subject Directory Attributes"`) | the extension |
+| RFC 5280 §4.2.1.11 (`RFC 5280 §4.2.1.11 "Policy Constraints"`) | an empty sequence is not issued (paragraph 5) |
+| RFC 5280 §4.2.1.14 (`RFC 5280 §4.2.1.14 "Inhibit anyPolicy"`) | `SkipCerts` |
+| RFC 5280 §4.2.1.15, §4.2.2.2 (`RFC 5280 §4.2.1.15 "Freshest CRL (a.k.a. Delta CRL Distribution Point)"`, `RFC 5280 §4.2.2.2 "Subject Information Access"`) | the same types as cRLDistributionPoints and authorityInfoAccess |
+| RFC 5280 §1 paragraph 11 | privateKeyUsagePeriod is neither deprecated nor recommended for the Internet PKI |
 
 ## Other sources
 
