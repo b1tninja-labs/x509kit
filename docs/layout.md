@@ -33,6 +33,10 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 `crl.rs`, `names_more.rs` and `oracles_more.rs`; `profile.rs` tests the lint. `roadmap_rows.rs`, `nostd.rs` and
 `docs_sync.rs` check the matrix, the build constraints and the documentation.
 
+## Extras and the command line
+
+`extras/x509kit-cli` is a detached package (own `[workspace]`, binary `x509kit`; `docs/cli.md`): `src/` holds `args`, `input`, `out`, `render`, `exts`, `dump`, `crlcmd`, `lintcmd`, `namescmd` and `run` in `lib.rs`; `tests/` holds `golden`, `oracle`, `hostile` and `usage` with the golden files in `tests/golden/`. It reads the core's `tests/data` fixtures by relative path. `docs/publishing.md` and `docs/notes/packaging.md` prepare the crates.io release (nothing is published).
+
 ## Notes (`docs/notes/`)
 
 - `audit.md`: the mutation audit of all of `src` (`tests/audit.rs`), the survivors, the equivalents and the second reader of the OID table.
@@ -45,6 +49,8 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 - `ci.md`: the CI run recorded for the MSRV and `no_std` row, with its URL, commit and jobs, and what the record does not show.
 - `mutations-profile-bounds.md`: the mutants applied to the `ub-*` size findings and the named-bit-list findings of the profile lint, and to the opt-in Latin-1 Teletex rendering.
 - `mutations-profile.md`: the mutants applied to the profile lint and to the wide arc rendering, and what killed them.
+- `mutations-cli.md`: the mutants applied to the command line's logic and what killed them.
+- `packaging.md`: what `cargo package` ships, the path dependencies that must become version dependencies and the publish order.
 - `names.md`: names, the SET OF decision, the RFC 4514 renderer, wide arcs and what is known about TeletexString.
 - `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.
 - `policy.md`: the three policy flags and the limits.

@@ -20,6 +20,11 @@ use std::path::Path;
 
 const ROADMAP: &str = include_str!("../ROADMAP.md");
 
+/// A module written `<package>/<file>` in a Test cell is `extras/<package>/tests/<file>.rs`: the tests of the
+/// command line package (`x509kit-cli`), a detached package that needs `pemkit` and `std`, which the core crate must
+/// not have. Each entry is a prefix and the directory of its tests.
+const MEMBERS: &[(&str, &str)] = &[("x509kit-cli/", "extras/x509kit-cli/tests")];
+
 /// Rows whose Test cell may say `review, no test` instead of naming a test. None.
 const REVIEW_ONLY: &[&str] = &[];
 
@@ -337,11 +342,17 @@ fn read_test_file(
     module: &str,
     cache: &mut BTreeMap<String, Option<String>>,
 ) -> Option<String> {
+    // `<package>/<file>` names a test of an extras package, `extras/<package>/tests/<file>.rs`.
+    let path = MEMBERS
+        .iter()
+        .find_map(|(prefix, dir)| module.strip_prefix(prefix).map(|file| (dir, file)))
+        .map_or_else(
+            || root.join("tests").join(format!("{module}.rs")),
+            |(dir, file)| root.join(dir).join(format!("{file}.rs")),
+        );
     cache
         .entry(module.to_owned())
-        .or_insert_with(|| {
-            std::fs::read_to_string(root.join("tests").join(format!("{module}.rs"))).ok()
-        })
+        .or_insert_with(|| std::fs::read_to_string(path).ok())
         .clone()
 }
 
@@ -656,4 +667,21 @@ fn every_row_parses() {
         all.iter()
             .all(|r| !r.obligation.is_empty() && !r.anchor.is_empty())
     );
+}
+
+#[test]
+fn member_qualified_tests_are_read_from_the_cli_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut cache = BTreeMap::new();
+    // `x509kit-cli/<file>` is `extras/x509kit-cli/tests/<file>.rs`, not `tests/<file>.rs`.
+    let golden = read_test_file(root, "x509kit-cli/golden", &mut cache).expect("golden.rs");
+    let f = find_fn(&golden, "dump_of_an_ed25519_certificate_is_the_golden_text")
+        .expect("the golden test");
+    assert!(f.has_test_attr && !f.ignored);
+    assert!(read_test_file(root, "x509kit-cli/no_such_file", &mut cache).is_none());
+    // The core crate has a `reader.rs` and the package does not, and the other way round.
+    assert!(read_test_file(root, "x509kit-cli/reader", &mut cache).is_none());
+    assert!(read_test_file(root, "golden", &mut cache).is_none());
+    // A test of the package is not found in a core file of the same name.
+    assert!(find_fn(&golden, "read_is_strict_by_default").is_none());
 }

@@ -3,9 +3,16 @@ name = "x509kit"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "A first-party Rust X.509 certificate and CRL reader with typed extensions (RFC 5280 structures), no I/O and no third-party dependency, built on berkit; reads and displays, never decides trust."
+description = "First-party X.509 certificate and CRL reader: typed RFC 5280 extensions, RFC 4514 names, profile lint. no_std, no allocation, built on berkit."
 license = "Apache-2.0"
 readme = "README.md"
+repository = "https://github.com/b1tninja-labs/x509kit"
+keywords = ["x509", "certificate", "crl", "der", "pki"]
+categories = ["cryptography", "parser-implementations", "no-std", "encoding"]
+# What a packaged crate ships: the library source, the README, the licence and the manifest, nothing else (the
+# fixtures under tests/data, the OpenSSL oracles, the notes and the CLI extra stay in the repository;
+# docs/notes/packaging.md records the list).
+include = ["/src/**", "/README.md", "/LICENSE", "/Cargo.toml"]
 publish = false # remove once the name is confirmed free: python names.py --crates x509kit
 
 # First-party sibling path dependency only, no crates.io dependency of any kind. `berkit` (BER and DER reader) is the

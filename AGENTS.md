@@ -23,6 +23,10 @@ Run these from this directory; all of them must pass before a change is done.
     cargo build
     cargo +1.85 build
 
+The command line is a separate package; run its gates from `extras/x509kit-cli` (`cargo fmt --check`, `cargo clippy
+--all-targets -- -D warnings`, `cargo test`, `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, `cargo +1.85 build`). It needs
+`pemkit` and `berkit` checked out beside this repository. See `docs/cli.md`.
+
 ## Invariants
 
 - `unsafe` is forbidden by the lint table in `Cargo.toml`; do not relax it to make something compile.
