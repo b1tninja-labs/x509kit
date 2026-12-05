@@ -77,3 +77,7 @@ separate commit only when x509kit's turn comes.
 `cargo package` fails today only because `berkit` is not on crates.io (`no matching package named berkit found`). After `berkit`
 0.1.0 is indexed: remove `publish = false`, commit, push, then from a clean checkout of `main`: `cargo package` and
 `cargo publish`. The detached `extras/x509kit-cli` is not published from here.
+
+## Status
+
+Published on crates.io at 0.1.0 on 2026-12-05: x509kit, with a trusted publisher entry (owner b1tninja-labs, workflow `release.yml`, environment `release`). A published version cannot be replaced: a change that should be released needs a version bump first, and a `v*` tag runs `release.yml` (the owner approves it as the `release` reviewer). The detached extras stay `publish = false`.
