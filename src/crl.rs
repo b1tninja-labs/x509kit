@@ -202,7 +202,7 @@ pub fn read_crl(input: &[u8]) -> Result<CertificateList<'_>, Error> {
 /// algorithm identifiers that differ.
 ///
 /// A single extension that cannot be parsed does not fail the CRL: it is
-/// [`Extension::Unparsed`](crate::Extension::Unparsed). A malformed extension *value* is found when it is decoded.
+/// [`Extension::Unparsed`]. A malformed extension *value* is found when it is decoded.
 pub fn read_crl_with<'a>(input: &'a [u8], policy: &Policy) -> Result<CertificateList<'a>, Error> {
     let list = parse_exact(input, &policy.limits)?;
     if !is_sequence(&list) {
