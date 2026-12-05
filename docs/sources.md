@@ -44,3 +44,23 @@ Nothing here quotes a specification. `tests/docs_sync.rs` fails when an RFC name
 |---|---|
 | OpenSSL 3.5.6 (Git for Windows, `C:\Program Files\Git\usr\bin\openssl.exe`) | An oracle only, never a source of protocol facts: `docs/notes/oracles.md` labels every fixture |
 | Python `calendar.timegm` | Expected Unix times in `tests/time.rs` |
+
+## Algorithm identifiers and keys (`algorithms` rows, 2026-12-04)
+
+All through `rfc_read`, `rfc_grep`, `rfc_info`, `rfc_errata`; line numbers are the RFC text lines the tool printed.
+
+| Document | Read | Used for |
+|---|---|---|
+| RFC 5480 (current) | §2.1.1.1 lines 248-322 (the fifteen curve identifiers, paragraphs 5 to 18); §2.2 earlier | `CURVE_TABLE`, `Curve` variants. The octet length of a point is **not** in the RFC: SEC1's `1 + ceil(bits/8)` rule is **unverified** |
+| RFC 8410 (current) | §3 lines 157-215 (parameters MUST be absent; the four OIDs), §4 lines 216-255 (key is whole octets), §6 lines 301-348 (signatures: parameters MUST be absent), §10.1 and §10.2 lines 595-747 (example key and X25519 certificate, used as test vectors). Errata: 4 verified, none on these sections | `raw_public_key`, `SignatureScheme::Ed25519/Ed448` |
+| RFC 8032 (grep) | §5.1.5 line 697 (32-byte public key), §5.2.5 line 998 (57-byte public key) | Ed25519 and Ed448 key lengths |
+| RFC 7748 (read) | §5 lines 349-358 (X25519 and X448 inputs and outputs are 32 and 56 byte strings); that the public key is the u-coordinate is inferred from §6 examples (grep) | X25519 and X448 key lengths (key = u-coordinate: inferred) |
+| RFC 4055 (current, `rfc_info`; updated by RFC 5756) | §1.2 lines 127-252, §2 (lines 253-362), §3 to §3.3 (lines 363-555), §5 (lines 704-774). `rfc_errata`: eid 1468 and 1676 are editorial (field name, `mfg1` typo), none changes a rule used | `PssParams`, `satisfies_key` (§3.3), hash and MGF1 identifiers, sha2 with RSA |
+| RFC 8017 (current) | A.2 to A.2.3 lines 3200-3460 (PSS and OAEP parameters; errata eid 5111 changes "encryption" to "signature" only), B.1 lines 3615-3700 (hash OIDs including sha512-224/256, parameter rules), appendix C lines 3927-3960 (md2, md5, mgf1, `EXPLICIT TAGS` at line 3843, the pkcs-1 signature OIDs and their `NULL` rule) | hash table, signature rules, PSS defaults |
+| RFC 3279 (current; updated by 4055, 4491, 5480, 5758, 8692) | §2.2 to §2.2.2 lines 196-361 (md2/md5/sha1 with RSA, dsa-with-sha1, ecdsa-with-SHA1), §2.3.2 lines 472-535 (id-dsa, `Dss-Parms`, `DSAPublicKey`). The tool's §2.2.3 label is wrong (it is printed inside §2.2.2's paragraphs); lines were used, not section numbers | DSA key and legacy identifiers |
+| RFC 5758 (current) | §2 lines 125-160 (SHA-2 OIDs, NULL or absent), §3 lines 161-214 (dsa-with-sha224/256, parameters omitted), §3.2 earlier (ECDSA) | DSA and ECDSA identifiers |
+| RFC 8692 (current, no errata) | §3 lines 109-150 (four OIDs, parameters MUST be absent), §4.1 to §4.2 lines 151-284 (SHAKE output lengths 32 and 64, salt 32 and 64, trailer 1) | SHAKE identifiers, SHAKE output lengths |
+| RFC 9881 (current, 2 errata on file, not on §2 to §4) | §2 lines 114-153 (three OIDs, parameters MUST be absent), §3 (signature), §4 lines 242-318 (key is the raw string; sizes 1312, 1952, 2592) | ML-DSA |
+
+Unread: RFC 4055 §4 (OAEP), RFC 8692 appendix A, RFC 9881 §5 to §8 and appendices (private keys, examples), RFC 8410 §5, §7 to §9
+(key usage, private key, names, module), SEC1, FIPS 186, X9.62.

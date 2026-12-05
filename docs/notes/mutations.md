@@ -56,3 +56,31 @@ Not mutated: berkit (not this repository), and `derived_id` pins beyond the SHA-
 | error offset base dropped; `offset_in` always 0; absent-parameter offset changed | `keys::rsa_error_offsets...`, `ec_refuses_parameters...` |
 | trailing octets accepted by `decode`; policy limits ignored by `decode_with` | `keys::a_stand_alone_spki_decodes_exactly...`, `..._refuses_what_is_not...` |
 | escaper: C1 range removed; hex in lower case; `#` rule at the end; `+` or `;` unescaped; leading or trailing space unescaped; NUL unescaped; C1 as one octet; write error ignored | `escape::` tests (and `names::rfc_4514_escapes...` for the older rules) |
+
+## Algorithms, curves, PSS, DSA and raw keys (2026-12-04)
+
+54 mutant runs, one at a time, each applied once and reverted (`CARGO_TARGET_DIR=D:/temp/algs-mut-target`, 120 s cap, harness
+`D:/temp/algs-mut/run.py`, outside the repository; tests run: `algorithms`, `keys`, `reader`). 49 in the first pass: 45 killed,
+3 survived (an ML-DSA-65 length changed when only ML-DSA-44 was tested; the DSA accessor's algorithm check removed when no test
+called it on a non-DSA key; the Ed448 `fixed_curve` string changed when the test asserted only `is_some`), and one (the SHAKE256
+digest length changed together with SHA-512's) was killed only through SHA-512. Each weakness got a test (ML-DSA-65 and -87 in the
+raw-key loop, `dsa_public_key` on an RSA certificate, an exact `fixed_curve`, SHAKE lengths asserted alone) and the five mutants
+were re-run: all killed. No survivors, no timeouts.
+
+| Mutant | Killed by |
+|---|---|
+| secp192r1 arc changed; sect233k1 arc equal to sect233r1; sect233k1 field bits 232; sect571r1 named as 571k1; curve fallthrough in `Curve::from_oid` disabled | `algorithms::ec_parameters_and_point`, `every_named_curve_matches_an_openssl_certificate`, `algorithm_object_identifiers_round_trip_through_berkits_encoder` |
+| uncompressed or compressed point length formula changed; length comparison `==` to `<=` | `ec_parameters_and_point` (and the OpenSSL curves) |
+| SHA-512/224 or MD5 arc changed; SHA-224 or SHAKE256 or SHA-512 digest length changed; SHA-512/256 removed from the PSS set | `rsassa_pss_and_signature_parameter_rules`, `dsa_and_legacy_algorithms`, `algorithm_object_identifiers...` |
+| `Absent` rule accepts `NULL`; `NullOrAbsent` refuses absent; `PssPresent` accepts absent; `NullRequired` accepts anything | `signature_parameter_rules_per_algorithm` |
+| MD5 with RSA or ecdsa-with-SHA1 or Ed448 rule loosened; MD2 hash rule loosened | `signature_parameter_rules_per_algorithm`, `dsa_and_legacy_algorithms` |
+| PSS default salt 32; default trailer 0; trailer check against 2; MGF `Other` allowed; hash check disabled | `rsassa_pss_and_signature_parameter_rules` (and the OpenSSL PSS certificates) |
+| `satisfies_key`: salt direction reversed; trailer comparison dropped; hash comparison inverted | `rsassa_pss_and_signature_parameter_rules`, `openssl_certificates_match_the_signature_view` |
+| explicit-tag flag flipped to primitive; extra component accepted; MGF1 without a hash accepted; advisory comparisons inverted | `rsassa_pss_and_signature_parameter_rules`, `signature_parameter_rules_per_algorithm` |
+| raw key length `!=` to `<`; parameters check removed; Ed448 57 to 56; X448 56 to 57; ML-DSA-65 1952 to 1953; X25519 mapped to Ed25519 | `edwards_and_montgomery_key_rules` |
+| DSA extra `Dss-Parms` integer accepted; DSA algorithm check removed; RSASSA-PSS key algorithm check removed | `dsa_and_legacy_algorithms`, `openssl_certificates_match_the_signature_view` |
+| ECDSA-SHA384 mapped to SHA-512; SHAKE PSS padding dropped; DSA key type mapped to RSA; Ed448 curve string changed; error offset forced to 0 | `signature_view_gives_hash_key_type_padding`, `dsa_and_legacy_algorithms`, `signature_parameter_rules_per_algorithm` |
+| `rsa_key_bits` split in `keys.rs` replaced by an error | `algorithms::rsa_public_key_decoder`, `openssl_certificates_match_the_signature_view` |
+
+Not mutated: `Display` formatting beyond the names asserted, `PssParams::decode` offsets inside the explicit tags (one offset
+assertion covers the hash parameter case only).

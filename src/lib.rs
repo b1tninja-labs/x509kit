@@ -15,6 +15,7 @@
 
 #![no_std]
 
+pub mod algorithms_more;
 mod cert;
 mod der;
 pub mod display;
@@ -29,6 +30,10 @@ mod policy;
 mod spki;
 mod time;
 
+pub use algorithms_more::{
+    DsaParameters, DsaPublicKey, HashAlgorithm, KeyType, MaskGen, MlDsaLevel, Padding, PssParams,
+    PssViolation, RawKey, RawKeyKind, RsaPssPublicKey, SignatureAlgorithm, SignatureScheme,
+};
 pub use berkit::bitstring::BitString;
 pub use berkit::oid::{Arc, ObjectIdentifier};
 pub use cert::{Certificate, TbsCertificate, Version, read, read_with};

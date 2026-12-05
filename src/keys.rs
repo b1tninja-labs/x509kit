@@ -61,6 +61,30 @@ pub enum Curve<'a> {
     Secp384r1,
     /// `secp521r1` (NIST P-521).
     Secp521r1,
+    /// `secp192r1` (NIST P-192).
+    Secp192r1,
+    /// `secp224r1` (NIST P-224).
+    Secp224r1,
+    /// `sect163k1`.
+    Sect163k1,
+    /// `sect163r2`.
+    Sect163r2,
+    /// `sect233k1`.
+    Sect233k1,
+    /// `sect233r1`.
+    Sect233r1,
+    /// `sect283k1`.
+    Sect283k1,
+    /// `sect283r1`.
+    Sect283r1,
+    /// `sect409k1`.
+    Sect409k1,
+    /// `sect409r1`.
+    Sect409r1,
+    /// `sect571k1`.
+    Sect571k1,
+    /// `sect571r1`.
+    Sect571r1,
     /// An object identifier this crate has no name for.
     Unknown(ObjectIdentifier<'a>),
 }
@@ -75,6 +99,8 @@ impl<'a> Curve<'a> {
             Self::Secp384r1
         } else if oids::is(&oid, oids::SECP521R1) {
             Self::Secp521r1
+        } else if let Some(curve) = crate::algorithms_more::named_curve(&oid) {
+            curve
         } else {
             Self::Unknown(oid)
         }
@@ -88,6 +114,7 @@ impl<'a> Curve<'a> {
             Self::Secp384r1 => Some("secp384r1"),
             Self::Secp521r1 => Some("secp521r1"),
             Self::Unknown(_) => None,
+            other => crate::algorithms_more::curve_name(other),
         }
     }
 }
@@ -118,7 +145,7 @@ pub struct EcPublicKey<'a> {
 }
 
 /// The offset of `inner` in `outer`, 0 when it is not inside.
-fn offset_in(outer: &[u8], inner: &[u8]) -> usize {
+pub(crate) fn offset_in(outer: &[u8], inner: &[u8]) -> usize {
     inner
         .as_ptr()
         .addr()
@@ -127,7 +154,7 @@ fn offset_in(outer: &[u8], inner: &[u8]) -> usize {
         .unwrap_or(0)
 }
 
-fn rebase(err: Error, base: usize) -> Error {
+pub(crate) fn rebase(err: Error, base: usize) -> Error {
     match err {
         Error::Der(e) => Error::at(e, base),
         Error::Structure(mut s) => {
@@ -139,7 +166,7 @@ fn rebase(err: Error, base: usize) -> Error {
 
 impl<'a> SubjectPublicKeyInfo<'a> {
     /// The key bits as whole octets, with their offset in the encoding.
-    fn key_octets(&self) -> Result<(&'a [u8], usize), Error> {
+    pub(crate) fn key_octets(&self) -> Result<(&'a [u8], usize), Error> {
         let at = offset_in(self.encoding, self.public_key.data());
         if self.public_key.unused_bits() != 0 || self.public_key.is_empty() {
             return Err(Error::structure(StructureKind::KeyBitString, at));
@@ -172,6 +199,11 @@ impl<'a> SubjectPublicKeyInfo<'a> {
                 .map_or(alg_at + alg.encoding.len(), |p| offset_in(self.encoding, p));
             return Err(Error::structure(StructureKind::KeyParameters, at));
         }
+        self.rsa_key_bits()
+    }
+
+    /// The `RSAPublicKey` in the key bits, whatever the algorithm identifier says (shared with RSASSA-PSS keys).
+    pub(crate) fn rsa_key_bits(&self) -> Result<RsaPublicKey<'a>, Error> {
         let (data, base) = self.key_octets()?;
         let key = parse_exact(data, &LOOSE).map_err(|e| rebase(e, base))?;
         if !is_sequence(&key) {
@@ -232,7 +264,7 @@ impl<'a> SubjectPublicKeyInfo<'a> {
 }
 
 /// The contents of an `INTEGER` that is greater than zero.
-fn positive<'a>(field: &berkit::tlv::Tlv<'a>) -> Result<&'a [u8], Error> {
+pub(crate) fn positive<'a>(field: &berkit::tlv::Tlv<'a>) -> Result<&'a [u8], Error> {
     if !is_universal(field, INTEGER, false) {
         return Err(unexpected(field));
     }

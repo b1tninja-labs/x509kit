@@ -83,6 +83,8 @@ pub enum StructureKind {
     PointFormat,
     /// An `INTEGER` that must be greater than zero (an RSA modulus or public exponent) is zero or negative.
     NotPositive,
+    /// The key bits of an algorithm whose public key has one fixed length (Ed25519, X448, ML-DSA) are another length.
+    KeyLength,
 }
 
 impl Error {
@@ -136,6 +138,7 @@ impl fmt::Display for StructureKind {
             Self::KeyBitString => "the key bit string is empty or has unused bits",
             Self::PointFormat => "elliptic curve point does not start with 02, 03 or 04",
             Self::NotPositive => "integer is zero or negative",
+            Self::KeyLength => "the key has a length the algorithm does not allow",
         })
     }
 }

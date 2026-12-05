@@ -35,3 +35,23 @@ and names the same object (19 names are spelt identically; the rest differ in st
 read from the RFC text, not from OpenSSL. `oids::every_entry_matches_the_captured_openssl_name` fails when an arc changes.
 Limit: the check is independent only for the arcs OpenSSL registers (all of them here); a transposed pair of arcs that
 OpenSSL also registers with a different name would be seen only by the eye comparison.
+
+## Algorithm fixtures (`tests/data/alg_*.der` and `.txt`, 2026-12-04)
+
+OpenSSL 3.5.6 again as oracle only; throwaway keys, self-signed (or, for X25519 and X448, a certificate for the generated public
+key signed with an Ed25519 key through `x509 -new -force_pubkey`). `<name>.txt` is `openssl x509 -inform DER -text -noout`.
+Tests compare this crate's decode with the printed hash, mask, salt, curve, key bits and `pub:`, `P:`, `Q:`, `G:` blocks.
+
+| Fixture | Made with |
+|---|---|
+| `alg_ec_<curve>.der` (15) | `ecparam -name <curve> -genkey`, `req -x509 -sha256`: prime192v1, secp224r1, sect163k1, sect163r2, sect233k1, sect233r1, sect283k1, sect283r1, sect409k1, sect409r1, sect571k1, sect571r1, prime256v1, secp384r1, secp521r1 |
+| `alg_ecdsa_sha1/224/384/512.der` | P-521 key, `-sha1` etc.; `alg_ecdsa_sha3.der` with `-sha3-256` (an identifier no RFC read here names: kept raw) |
+| `alg_ed25519`, `alg_ed448`, `alg_x25519`, `alg_x448`, `alg_mldsa44` | `req -x509 -newkey ED25519 / genpkey ED448 / ML-DSA-44`; X25519 and X448 as above |
+| `alg_rsa_md5/sha1/sha224/sha256/sha384/sha512.der` | 2048-bit RSA, `req -x509 -<hash>` |
+| `alg_rsa_pss_sig.der` | the same RSA key, `-sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 -sigopt rsa_mgf1_md:sha256` (PSS signature, `rsaEncryption` key) |
+| `alg_pss_sha256.der`, `alg_pss_sha384_mgf256.der`, `alg_pss_plain.der` | `genpkey -algorithm RSA-PSS` with `rsa_pss_keygen_md`, `rsa_pss_keygen_mgf1_md`, `rsa_pss_keygen_saltlen` (sha256/sha256/32; sha384/sha256/48; none: no key restrictions) |
+| `alg_dsa_sha1/224/256.der` | `genpkey -genparam -algorithm DSA` (2048-bit p, 256-bit q), `req -x509 -<hash>` |
+
+Findings: OpenSSL prints `Public-Key: (N bit)` as the bit length of the group order, so K-233 shows 232 (the test allows
+three bits below the field size and requires equality for the prime curves). OpenSSL signs with `md5WithRSAEncryption` when asked.
+The RFC 8410 10.1 key and 10.2 certificate are decoded from the base64 in the RFC text (not OpenSSL).

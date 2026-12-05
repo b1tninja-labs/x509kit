@@ -432,9 +432,11 @@ fn ec_curves_are_named_or_kept_as_the_object_identifier() {
     assert_eq!(ec(oids::SECP256R1), Curve::Secp256r1);
     assert_eq!(ec(oids::SECP384R1), Curve::Secp384r1);
     assert_eq!(ec(oids::SECP521R1), Curve::Secp521r1);
-    // secp192r1 (RFC 5480 2.1.1.1) is not in the table: kept as the identifier.
-    let p192: &[u64] = &[1, 2, 840, 10045, 3, 1, 1];
-    assert_eq!(ec(p192), Curve::Unknown(oid_of(p192)));
+    // secp192r1 (RFC 5480 2.1.1.1) became a named variant with the other twelve (`algorithms::ec_parameters_and_point`);
+    // an identifier no RFC read here names is kept as the identifier.
+    assert_eq!(ec(&[1, 2, 840, 10045, 3, 1, 1]), Curve::Secp192r1);
+    let unnamed: &[u64] = &[1, 3, 132, 0, 99];
+    assert_eq!(ec(unnamed), Curve::Unknown(oid_of(unnamed)));
     // An identifier that is a prefix or an extension of a known curve is unknown, not that curve.
     let longer: &[u64] = &[1, 3, 132, 0, 34, 1];
     assert_eq!(ec(longer), Curve::Unknown(oid_of(longer)));
