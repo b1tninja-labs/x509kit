@@ -84,3 +84,24 @@ were re-run: all killed. No survivors, no timeouts.
 
 Not mutated: `Display` formatting beyond the names asserted, `PssParams::decode` offsets inside the explicit tags (one offset
 assertion covers the hash parameter case only).
+
+## M4 extensions (2026-12-05)
+
+36 mutants of `src/extvals_more.rs`, `src/ext.rs` and `src/oids.rs`, one at a time (`CARGO_TARGET_DIR=D:/temp/x509kit-ext-mut/target`, 120 s cap, harness
+`D:/temp/x509kit-ext-mut/run.py`, outside the repository), run against `ext_more`, `ext_more_hostile`, `oids` and `extensions`. Every one was
+killed. Two survived the first pass and each got a test: IA5 alphabet replaced by the VisibleString one (a tab in an IA5String is now
+tested) and a third component allowed in `noticeRef` (now tested); one mutant did not compile and was rewritten.
+
+| Mutant | Killed by |
+|---|---|
+| mapping pair accepts a third component; empty list accepted | `ext_more::policy_mappings_structure` |
+| policyConstraints: empty accepted; `[1]` tag changed; out-of-range integer read as 0 | `ext_more::policy_constraints_and_inhibit_any_policy` |
+| privateKeyUsagePeriod: calendar check off; 86,400 changed; nothing-present accepted | `ext_more::private_key_usage_period_...` |
+| subjectDirectoryAttributes: SET tag unchecked; set order unchecked; empty value set accepted | `ext_more::private_key_usage_period_...` |
+| noRevAvail: tag unchecked; contents unchecked; `is_unsigned` ignores parameters | `ext_more::no_rev_avail_and_unsigned_algorithm` |
+| DisplayText: UTF8 and BMP counted in octets; limit 201; Visible/IA5 alphabets swapped; empty accepted; noticeRef extra component; number tag unchecked; extra after text; CPS alphabet unchecked | `ext_more::policy_qualifiers_cps_and_user_notice` |
+| mailbox: BOM allowed; empty allowed; wrong identifier; `a_labels` case-sensitive or prefix 3 | `ext_more::internationalized_names_...` |
+| dispatch: freshestCRL arc wrong; subjectInfoAccess reads wrong bytes; policyMappings unreachable | `ext_more::subject_info_access_...`, `policy_mappings_structure`, `extensions::unknown_and_not_yet_decoded_...` |
+| table arcs: noRevAvail 56 to 55; id-alg-unsigned 36 to 35; SmtpUTF8Mailbox 9 to 8; id-rdna-unsigned 25 to 24 | `oids::every_entry_matches_the_captured_openssl_name` and the `ext_more` test of each |
+
+Not mutated: the sweeps of `ext_more_hostile` (they fail on a panic, which none of these mutants introduces).
