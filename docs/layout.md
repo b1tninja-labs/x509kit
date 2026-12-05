@@ -9,6 +9,7 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 - `cert.rs`: `read`, `read_with`, `Certificate`, `TbsCertificate`, `Version`.
 - `crl.rs`: `read_crl`, `read_crl_with`, `CertificateList`, `TbsCertList`, the lazy `RevokedCertificates`, the CRL and CRL entry extension decoders.
 - `policy.rs`: `Policy` (strict by default; the three deviations and the limits).
+- `profile.rs`: the optional profile lint (`lint`, `Finding`, `Findings`); the reader never calls it (`docs/notes/profile.md`).
 - `name.rs`: `Name`, `Rdn`, `Attribute`, `AttributeValue`, the `SET OF` order check.
 - `time.rs`: `Time`, `Validity`, calendar arithmetic.
 - `spki.rs`: `AlgorithmIdentifier`, `SubjectPublicKeyInfo` (with the stand-alone `decode`), `KeyKind`.
@@ -29,7 +30,7 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 
 Integration tests use only the public API. `tests/common/mod.rs` is a small DER writer for building and breaking
 certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_more.rs` and `ext_more_hostile.rs` test the M4 decoders. `audit.rs` holds the tests that kill the mutants the earlier suites missed (`docs/notes/audit.md`). Ignored stubs for the open rows are in
-`algorithms.rs`, `crl.rs`, `names_more.rs` and `oracles_more.rs`. `roadmap_rows.rs`, `nostd.rs` and
+`crl.rs`, `names_more.rs` and `oracles_more.rs`; `profile.rs` tests the lint. `roadmap_rows.rs`, `nostd.rs` and
 `docs_sync.rs` check the matrix, the build constraints and the documentation.
 
 ## Notes (`docs/notes/`)
@@ -41,9 +42,11 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
 - `keys.md`: the stand-alone SPKI reader, the RSA and EC key accessors and the RFC 4514 escaper added for the `tlskit-pki` adapter.
 - `mutations.md`: the mutants applied to prove the tests can fail, and the survivors.
-- `names.md`: names, the SET OF decision and the RFC 4514 renderer.
+- `mutations-profile.md`: the mutants applied to the profile lint and to the wide arc rendering, and what killed them.
+- `names.md`: names, the SET OF decision, the RFC 4514 renderer, wide arcs and what is known about TeletexString.
 - `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.
 - `policy.md`: the three policy flags and the limits.
+- `profile.md`: the profile lint: what was read, each rule and its section, what it leaves out.
 - `porting.md`: the history of intent of `x509read`, and what changed on the way.
 - `robustness.md`: the hostile-input sweeps and the bounds.
 - `roadmap-rows.md`: what the matrix check reads.

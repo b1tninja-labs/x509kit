@@ -29,6 +29,7 @@ mod keys;
 mod name;
 pub mod oids;
 mod policy;
+pub mod profile;
 mod spki;
 mod time;
 

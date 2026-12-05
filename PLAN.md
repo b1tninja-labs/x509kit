@@ -1,8 +1,9 @@
 # x509kit: an X.509 certificate reader, built from the specifications
 
 Status (2026-12-04): the certificate reader, typed extension decoders, RFC 4514 display helpers and object identifier table
-are built and tested (`ROADMAP.md` M0 to M3, 32 rows `[ok]`); algorithms and key encodings, CRLs, the remaining extensions,
-profile lint and release are 23 ignored stubs (M4 to M8).
+are built and tested (`ROADMAP.md` M0 to M3, 32 rows `[ok]`); since then M4 to M7 and most of M8 are built too (the profile
+lint, the wide arc rendering, the second fixtures and the second-reader differential); open are the Teletex decision, the CI
+runs and the crate name (`ROADMAP.md`).
 
 ## The idea
 

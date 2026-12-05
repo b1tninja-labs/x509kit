@@ -392,15 +392,18 @@ fn rfc_4514_prints_other_string_types_and_unprintable_values_without_failing() {
 
 #[test]
 fn rfc_4514_object_identifier_with_a_huge_arc_does_not_panic() {
-    // An arc of 200 bits does not fit 128 bits: the display shows its octets between angle brackets.
+    // An arc of 203 bits does not fit 128 bits: it prints as its exact decimal value (the older placeholder
+    // `<arc:HEX>` is kept only for an arc wider than `display::MAX_ARC_OCTETS`; `names_more` covers both).
     let mut contents = vec![0x55, 0x04];
     contents.extend(std::iter::repeat_n(0xff, 28));
     contents.push(0x7f);
     let attr = seq(&[&tlv(0x06, &contents), &utf8("x")]);
     let n = name(&[rdn_raw(&[attr])]);
     let text = render(&n);
-    assert!(text.starts_with("2.5.4.<arc:"), "{text}");
-    assert!(text.ends_with(">=#0C0178"), "{text}");
+    assert_eq!(
+        text,
+        "2.5.4.12855504354071922204335696738729300820177623950262342682411007=#0C0178"
+    );
 }
 
 #[test]

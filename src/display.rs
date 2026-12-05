@@ -19,8 +19,15 @@ use crate::time::Time;
 /// that a hostile name cannot make it quadratic or allocate.
 pub const MAX_RDNS: usize = 256;
 
-/// An object identifier in dotted decimal. An arc that does not fit 128 bits prints as `<arc:HEX>` with the
-/// subidentifier octets in hex (display only: that is not a numeric object identifier).
+/// An object identifier in dotted decimal (the `numericoid` of RFC 4512 1.4: no leading zeros). An arc of any
+/// size prints as its exact decimal value: one that fits 128 bits is converted directly, a wider one by
+/// schoolbook arithmetic on the subidentifier octets (X.690 8.19.2: seven bits of each octet, most significant
+/// first), in a fixed buffer on the stack.
+///
+/// The buffer holds [`MAX_ARC_OCTETS`] subidentifier octets (7,168 bits, 2,158 decimal digits). An arc wider than
+/// that, which no registry assigns and only a hostile encoding has, prints as `<arc:HEX>` with the octets in hex
+/// (display only: that is not a numeric object identifier). Both the buffer and the bound keep the cost of one
+/// arc at most about 250 limb operations per octet, and nothing is allocated.
 #[derive(Clone, Copy, Debug)]
 pub struct Oid<'a>(pub ObjectIdentifier<'a>);
 
@@ -32,7 +39,7 @@ impl Display for Oid<'_> {
             }
             if let Some(v) = arc.to_u128() {
                 write!(f, "{v}")?;
-            } else {
+            } else if !write_wide_arc(f, arc.octets(), if i == 1 { 80 } else { 0 })? {
                 f.write_str("<arc:")?;
                 for b in arc.octets() {
                     write!(f, "{b:02X}")?;
@@ -42,6 +49,65 @@ impl Display for Oid<'_> {
         }
         Ok(())
     }
+}
+
+/// The most subidentifier octets of one arc that [`Oid`] converts to decimal (X.690 8.19.2).
+pub const MAX_ARC_OCTETS: usize = 1024;
+
+/// Limbs of 10^9 that hold [`MAX_ARC_OCTETS`] octets: 7,168 bits is below 10^2158, and 2158 digits is 240 limbs.
+const ARC_LIMBS: usize = 240;
+
+/// Write the subidentifier `octets` minus `bias` in decimal. `bias` is 80 for the second arc of an identifier
+/// whose first arc is 2 (X.690 8.19.4, the first subidentifier is `(X*40)+Y`), and 0 otherwise. Returns `Ok(false)`
+/// and writes nothing when the arc has more than [`MAX_ARC_OCTETS`] octets.
+#[allow(clippy::cast_possible_truncation)] // every cast is of a value below 10^9 (a limb) or below 128 * 10^9
+fn write_wide_arc(f: &mut Formatter<'_>, octets: &[u8], bias: u32) -> Result<bool, fmt::Error> {
+    const BASE: u64 = 1_000_000_000;
+    if octets.len() > MAX_ARC_OCTETS {
+        return Ok(false);
+    }
+    // Little-endian limbs of the value in base 10^9, built by Horner's rule over the 7-bit groups.
+    let mut limbs = [0u32; ARC_LIMBS];
+    let mut used = 0usize;
+    for &octet in octets {
+        let mut carry = u64::from(octet & 0x7f);
+        for limb in &mut limbs[..used] {
+            let v = u64::from(*limb) * 128 + carry;
+            *limb = (v % BASE) as u32;
+            carry = v / BASE;
+        }
+        if carry > 0 {
+            limbs[used] = carry as u32;
+            used += 1;
+        }
+    }
+    // Subtract the bias, borrowing upward.
+    let mut borrow = u64::from(bias);
+    for limb in &mut limbs[..used] {
+        if borrow == 0 {
+            break;
+        }
+        let have = u64::from(*limb);
+        if have >= borrow {
+            *limb = (have - borrow) as u32;
+            borrow = 0;
+        } else {
+            *limb = (have + BASE - borrow) as u32;
+            borrow = 1;
+        }
+    }
+    while used > 1 && limbs[used - 1] == 0 {
+        used -= 1;
+    }
+    if used == 0 {
+        f.write_char('0')?;
+        return Ok(true);
+    }
+    write!(f, "{}", limbs[used - 1])?;
+    for limb in limbs[..used - 1].iter().rev() {
+        write!(f, "{limb:09}")?;
+    }
+    Ok(true)
 }
 
 /// Octets as upper-case hexadecimal, no separator.

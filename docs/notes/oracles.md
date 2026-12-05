@@ -94,3 +94,49 @@ invalidity date and hold instruction. What it does not: OpenSSL cannot write an 
 extension, a reason code of 9 or 10, or an invalidity date on an entry that has no keyTime, so those are tested with DER built in
 `tests/crl.rs`. Limit: the OpenSSL text for the `rfc5280_c4.der` is not stored; the test compares the values of the RFC prose.
 The signature of every CRL was not verified (this crate does not check signatures).
+
+## More oracle fixtures (2026-12-04)
+
+OpenSSL 3.5.6 as before, throwaway keys discarded, `<name>.txt` is `openssl x509 -inform DER -text -noout`. Checked in as
+`tests/data/more_*`.
+
+| Fixture | Made with | Purpose |
+|---|---|---|
+| `more_v2_uid.der` (384 octets) | **assembled, signed by OpenSSL.** OpenSSL has no option that writes unique identifiers, so a script (kept outside the repository) took the issuer, validity, subject and key of an OpenSSL `req -x509` P-256 certificate and wrote the TBS as version 2 with `[1]` issuer unique ID `a1b2c3d4e5` (0 unused bits) and `[2]` subject unique ID `0123456789abcdf0` (4 unused bits); `openssl dgst -sha256 -sign` signed it and `openssl verify -CAfile` (the certificate against itself) printed OK. `-text` prints `Version: 2 (0x1)`, `Issuer Unique ID` and `Subject Unique ID` (it ignores the unused-bit count) | v2 with both identifiers, no extensions |
+| `more_legacy_names.der` | `req -x509 -utf8 -subj` with `string_mask = default`: C US, O `Café`, OU `Zürich Ñandú ¡¿`, OU an emoji and `x`, CN `中文` | OpenSSL wrote PrintableString, T61String twice, UTF8String and BMPString |
+| `more_san_utf8_local.der`, `more_san_utf8_domain.der`, `more_san_utf8_dns.der` | `subjectAltName = email:jörg@example.com`, `email:jorg@bücher.example`, and that email plus `DNS:bücher.example` (UTF-8 typed in the config) | OpenSSL stores the UTF-8 octets in the IA5String without complaint and prints them back |
+
+`names.txt` for the first two is `-subject -issuer -dates -serial -nameopt RFC2253` (and, for the legacy names, the
+`multiline,utf8` form). Findings: OpenSSL's `-text` prints a T61String as ISO 8859-1 (`names.md`). A SAN built this way is
+invalid IA5String: this crate reads the certificate, returns the extension with its value, and refuses to decode it
+(`oracles_more::more_openssl_fixtures`); the right encoding is the otherName of RFC 9598 (`ext_more.der`). OpenSSL does not
+choose UniversalString under any mask tried, so there is no UniversalString fixture beyond the synthetic ones in
+`tests/names.rs`. DSA and RSA-PSS are the algorithm fixtures above (`alg_dsa_*.der`, `alg_pss_*.der`, with their `-text`).
+
+## Second reader: the Python pkix project (2026-12-04)
+
+`tests/data/second_reader.tsv` is the output of the `pkix` project (`D:\code\pkix`, `pkix._parse.parse_certificate`, which
+calls `asn1core.parse_certificate`; asn1core has its own DER parser, independent of berkit) run once, by a script outside this
+repository, over 93 certificates: every certificate fixture in `tests/data` (the OpenSSL ones, the algorithm fixtures, the new
+ones, `rfc5280_c1.der`, `ext_more.der`, `real_v1_10.der`) and the 40 files of `tests/data/real` (the CRLs are not certificates
+and were left out). The header of the file names the commits and the Python version. The repository stays Rust: the test only
+reads the TSV. Fourteen columns: the verdict, version, serial (minimal contents in hex), both validity instants, the signature
+algorithm identifier, the issuer, subject and `SubjectPublicKeyInfo` octets (length and crc32), the extensions with their
+critical flags in order, self-issued, and the RFC 4514 text of issuer and subject.
+
+Result: pkix accepted all 93; both readers agree on the version, serial, instants, algorithm, name and key octets, the
+extension list and the flags, and self-issued, for all 93 (eleven of the thirteen compared columns never differ), including the
+five new fixtures (the version 2 certificate and the non-ASCII SAN ones among them). The eight disagreements are all in the RFC 4514 rendering of a
+name (the name of each of these four certificates is the same for issuer and subject):
+
+| Certificate | x509kit | pkix | Cause |
+|---|---|---|---|
+| `more_legacy_names.der` (issuer, subject) | `O=#1404436166E9` and the OU as hex | `O=Café`, `OU=Zürich Ñandú ¡¿` | TeletexString: x509kit prints the `#` form, pkix reads ISO 8859-1 (`names.md`) |
+| `real/03.der`, `real/08.der` (issuer, subject) | `2.5.4.97=#0C0E56415448552D3233353834343937` | `2.5.4.97=VATHU-23584497` | an attribute type with no short name (organizationIdentifier): RFC 4514 2.4 paragraph 1 gives a dotted-decimal type the `#` form of the BER encoding; x509kit follows it |
+| `real/11.der` (issuer, subject) | `1.2.840.113549.1.9.1=#1619...` | `1.2.840.113549.1.9.1=premium-server@thawte.com` | the same, for emailAddress (RFC 4514 §3 lists nine names and emailAddress is not one) |
+
+Neither reader is wrong on its own terms: both are display text and this crate's text is never a comparison key. The
+test fails on any other disagreement and on a listed one that goes away (`KNOWN` in `tests/oracles_more.rs`). Limits: the
+agreement shows two readers read the same fields from the same octets; it says nothing about fields neither reads (extension
+values were compared by identifier and flag only), and the pkix tree had uncommitted changes elsewhere (the parser files used
+were not among them).
