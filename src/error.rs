@@ -83,6 +83,11 @@ pub enum StructureKind {
     PointFormat,
     /// An `INTEGER` that must be greater than zero (an RSA modulus or public exponent) is zero or negative.
     NotPositive,
+    /// More than one of `onlyContainsUserCerts`, `onlyContainsCACerts` and `onlyContainsAttributeCerts` is
+    /// `TRUE`. RFC 5280 A.2 (`IssuingDistributionPoint`).
+    ConflictingScope,
+    /// An `ENUMERATED` value the type does not list (for `CRLReason`, 7 and everything past 10). RFC 5280 A.2.
+    EnumerationValue,
 }
 
 impl Error {
@@ -136,6 +141,8 @@ impl fmt::Display for StructureKind {
             Self::KeyBitString => "the key bit string is empty or has unused bits",
             Self::PointFormat => "elliptic curve point does not start with 02, 03 or 04",
             Self::NotPositive => "integer is zero or negative",
+            Self::ConflictingScope => "more than one of the three only-contains flags is TRUE",
+            Self::EnumerationValue => "enumerated value is not one the type lists",
         })
     }
 }

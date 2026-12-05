@@ -208,15 +208,29 @@ pub(crate) fn extensions_field<'a>(
     let mut it = kids(field);
     let seq = take(&mut it, parent_end(field))?;
     finished(&mut it)?;
-    if !is_sequence(&seq) {
-        return Err(unexpected(&seq));
+    extensions_sequence(&seq, policy)
+}
+
+/// A bare `Extensions` sequence (a CRL entry's `crlEntryExtensions`, with no `[n]` wrapper), checked as
+/// [`extensions_field`] checks its inner sequence.
+pub(crate) fn extensions_sequence<'a>(
+    seq: &Tlv<'a>,
+    policy: &Policy,
+) -> Result<Extensions<'a>, Error> {
+    if !is_sequence(seq) {
+        return Err(unexpected(seq));
     }
-    check_extension_list(&seq, policy)?;
-    Ok(Extensions {
-        content: Some(seq.content()),
+    check_extension_list(seq, policy)?;
+    Ok(extensions_unchecked(seq.content(), policy))
+}
+
+/// The contents of an `Extensions` sequence that [`extensions_sequence`] already accepted under `policy`.
+pub(crate) const fn extensions_unchecked<'a>(content: &'a [u8], policy: &Policy) -> Extensions<'a> {
+    Extensions {
+        content: Some(content),
         accept_encoded_default_critical: policy.accept_encoded_default_critical,
         limits: policy.limits,
-    })
+    }
 }
 
 fn check_extension_list(seq: &Tlv<'_>, policy: &Policy) -> Result<(), Error> {

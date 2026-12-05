@@ -7,6 +7,7 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 
 - `lib.rs`: module declarations and re-exports only.
 - `cert.rs`: `read`, `read_with`, `Certificate`, `TbsCertificate`, `Version`.
+- `crl.rs`: `read_crl`, `read_crl_with`, `CertificateList`, `TbsCertList`, the lazy `RevokedCertificates`, the CRL and CRL entry extension decoders.
 - `policy.rs`: `Policy` (strict by default; the three deviations and the limits).
 - `name.rs`: `Name`, `Rdn`, `Attribute`, `AttributeValue`, the `SET OF` order check.
 - `time.rs`: `Time`, `Validity`, calendar arithmetic.
@@ -29,6 +30,7 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). Ignore
 
 ## Notes (`docs/notes/`)
 
+- `crl.md`: what the CRL reader checks, how its work is bounded, and what it leaves to a validator.
 - `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
 - `keys.md`: the stand-alone SPKI reader, the RSA and EC key accessors and the RFC 4514 escaper added for the `tlskit-pki` adapter.

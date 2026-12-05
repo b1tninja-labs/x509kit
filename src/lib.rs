@@ -16,6 +16,7 @@
 #![no_std]
 
 mod cert;
+pub mod crl;
 mod der;
 pub mod display;
 mod error;

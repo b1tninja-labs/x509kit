@@ -35,3 +35,29 @@ and names the same object (19 names are spelt identically; the rest differ in st
 read from the RFC text, not from OpenSSL. `oids::every_entry_matches_the_captured_openssl_name` fails when an arc changes.
 Limit: the check is independent only for the arcs OpenSSL registers (all of them here); a transposed pair of arcs that
 OpenSSL also registers with a different name would be seen only by the eye comparison.
+
+## CRL fixtures (2026-12-04)
+
+OpenSSL 3.5.6 `ca -gencrl` with a throwaway P-256 CA (`C=US, O=Oracle CA, CN=CRL Oracle Root`, key discarded) and a small config
+(`default_crl_days`, `crl_extensions` section, a hand-written `index.txt` of revoked serials). Oracle only: no protocol fact came from
+OpenSSL. `<name>.txt` is `openssl crl -text -noout` of the file. The index lines use OpenSSL's own syntax
+(`R<TAB>expiry<TAB>revdate[,reason[,extra]]<TAB>serial<TAB>unknown<TAB>subject`; `keyTime,<time>` and `CAkeyTime,<time>` give the
+invalidityDate, `holdInstruction,<oid>` gives holdInstructionCode); `-crl_lastupdate` and `-crl_nextupdate` fixed the times, and
+`crlnumber` held the number (two hex digits per octet).
+
+| Fixture | Made with | Purpose |
+|---|---|---|
+| `crl_full.der` (707 octets) | crl_extensions: authorityKeyIdentifier keyid:always, issuerAltName issuer:copy, freshestCRL URI; 9 entries: keyCompromise with invalidityDate, CACompromise with invalidityDate, affiliationChanged, certificateHold with holdInstructionCode 2.2.840.10040.2.2, no extension, removeFromCRL, superseded, cessationOfOperation, unspecified; serials `00`, `0A`..`7F`, `0100`, `FF00112233445566778899` (a high-bit serial that needs a pad octet) | every entry extension, four CRL extensions, the serial forms |
+| `crl_gen.der` | the same index with thisUpdate 2051-01-01 and nextUpdate 2051-02-01 | `GeneralizedTime` for thisUpdate and nextUpdate, CRL number 4097 |
+| `crl_delta.der` | `issuingDistributionPoint = critical,@idp` (fullname URI, onlyuser, onlysomereasons keyCompromise,CACompromise) and `2.5.29.27 = critical,DER:020105` (deltaCRLIndicator 5, written as raw DER because OpenSSL has no keyword for it), CRL number 2 | IDP, delta indicator, criticality |
+| `crl_idp_ca.der` | an empty index and an IDP of `indirectCRL` and `onlyCA` | no revokedCertificates field, two flags |
+| `crl_empty.der` | an empty index, the `crl_full` extensions | the same |
+| `crl_noext.der` | two entries without reasons and no crl_extensions section and no crlnumber | no crlExtensions and no entry extensions (OpenSSL still writes `version` v2) |
+| `rfc5280_c4.der` (356 octets) | **not OpenSSL**: rebuilt from the annotated hex dump of RFC 5280 C.4 (read through `rfc_read`) by a script kept outside the repository; every length, the 20-octet key identifier and the 128-octet signature are in the dump; the result has the dump's 356 octets and its offsets (tbsCertList at 4, thisUpdate at 94, nextUpdate at 109, revoked list at 124, `[0]` at 160, signatureAlgorithm at 209, signature at 224); `openssl crl -text` reads it and prints the values of the prose (number 12, serial 18, keyCompromise, 2004-11-19 15:57:03, 2005-02-05 and 02-06 at 12:00:00) | the RFC example |
+
+What the comparison covers (`crl::crl_fixtures_and_oracles`): for each OpenSSL CRL, the issuer, both update times in OpenSSL's text
+form, the CRL number in decimal, the authority key identifier, and for every entry its serial (hex), revocation date, reason,
+invalidity date and hold instruction. What it does not: OpenSSL cannot write an absent version, a certificateIssuer entry
+extension, a reason code of 9 or 10, or an invalidity date on an entry that has no keyTime, so those are tested with DER built in
+`tests/crl.rs`. Limit: the OpenSSL text for the `rfc5280_c4.der` is not stored; the test compares the values of the RFC prose.
+The signature of every CRL was not verified (this crate does not check signatures).
