@@ -68,3 +68,12 @@ yanked, so the dry run and the approval are the safety. Do not push a `v*` tag b
 `39008827e6b4319a349e9a42dfc90579dd25f1ca` (stable) and `rust-lang/crates-io-auth-action`
 `3268eb413133e2960fa4ae0e963ca76380c54cd9` (v1.0.6). Update a pin deliberately. `ci.yml` is unchanged and still uses
 floating tags.
+
+## Exact commands (prepared 2026-12-05, not run)
+
+State: `berkit = { version = "0.1.0", path = "../berkit/crates/berkit" }`; `publish = false` is still set and is removed in a
+separate commit only when x509kit's turn comes.
+
+`cargo package` fails today only because `berkit` is not on crates.io (`no matching package named berkit found`). After `berkit`
+0.1.0 is indexed: remove `publish = false`, commit, push, then from a clean checkout of `main`: `cargo package` and
+`cargo publish`. The detached `extras/x509kit-cli` is not published from here.

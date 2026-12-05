@@ -19,7 +19,7 @@ publish = false # remove once the name is confirmed free: python names.py --crat
 # portfolio's own crate, a sibling checkout at ../berkit (the portfolio convention, as tlskit declares it); see
 # docs/notes/dependencies.md and AGENTS.md.
 [dependencies]
-berkit = { path = "../berkit/crates/berkit" }
+berkit = { version = "0.1.0", path = "../berkit/crates/berkit" }
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -150,7 +150,9 @@ fn unsafe_is_forbidden_by_the_manifest_and_absent_from_the_source() {
 fn ci_checks_the_berkit_sibling_out_beside_the_repository() {
     // The manifest says `../berkit/crates/berkit`, so every job that runs cargo needs the sibling at `../berkit`.
     let manifest = read("Cargo.toml");
-    assert!(manifest.contains("berkit = { path = \"../berkit/crates/berkit\" }"));
+    assert!(
+        manifest.contains("berkit = { version = \"0.1.0\", path = \"../berkit/crates/berkit\" }")
+    );
     let ci = read(".github/workflows/ci.yml").replace("\r\n", "\n");
     // A job starts at a line indented by exactly two spaces and ending in a colon.
     let mut jobs: Vec<String> = Vec::new();
