@@ -384,9 +384,40 @@ fn second_reader_differential() {
 }
 
 #[test]
-#[ignore = "not implemented: msrv and no std runs in ci"]
 fn msrv_and_no_std_runs_in_ci() {
-    unimplemented!();
+    // The jobs the row names are in the workflow, and the note records a green run of them on a pushed `main`
+    // (`docs/notes/ci.md`). This test cannot ask GitHub: it holds the workflow and the record to each other.
+    let root = env!("CARGO_MANIFEST_DIR");
+    let ci = std::fs::read_to_string(format!("{root}/.github/workflows/ci.yml"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert!(ci.contains("\n  msrv:\n"));
+    assert!(ci.contains("dtolnay/rust-toolchain@1.85"));
+    assert!(ci.contains("\n  no_std:\n"));
+    for target in ["thumbv7em-none-eabi", "thumbv6m-none-eabi"] {
+        assert!(ci.contains(target), "{target}");
+    }
+    assert!(ci.contains("cargo build --lib --target ${{ matrix.target }}"));
+    let msrv = std::fs::read_to_string(format!("{root}/docs/msrv.md")).unwrap();
+    assert!(msrv.contains("1.85"));
+
+    let note = std::fs::read_to_string(format!("{root}/docs/notes/ci.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let url = "https://github.com/b1tninja-labs/x509kit/actions/runs/47496721789";
+    assert!(note.contains(url));
+    let sha = "11ed1de67394c5b883c3ec2d6a251941b030a475";
+    assert_eq!(sha.len(), 40);
+    assert!(note.contains(sha));
+    for job in [
+        "`check` success",
+        "`msrv` success",
+        "`no_std (thumbv7em-none-eabi)` success",
+        "`no_std (thumbv6m-none-eabi)` success",
+    ] {
+        assert!(note.contains(job), "{job}");
+    }
+    assert!(note.contains("| Conclusion | success |"));
 }
 
 #[test]

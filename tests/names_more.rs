@@ -275,6 +275,12 @@ fn wide_arcs_in_names_do_not_change_the_rest_of_the_rendering() {
 }
 
 #[test]
+#[ignore = "not implemented: or address upper bounds"]
+fn or_address_upper_bounds() {
+    unimplemented!();
+}
+
+#[test]
 #[ignore = "not implemented: teletex and legacy string mapping"]
 fn teletex_and_legacy_string_mapping() {
     unimplemented!();

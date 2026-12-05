@@ -14,7 +14,7 @@ the text is.
 These sections of RFC 5280 (PROPOSED STANDARD, current) were read through `primarysource` on 2026-12-04 for these
 rules: 4.1.1.2, 4.1.2.1, 4.1.2.2, 4.1.2.5, 4.1.2.6, 4.1.2.8, 4.2 paragraphs 2 to 5, 4.2.1.1 (paragraphs 2 to 5), 4.2.1.2,
 4.2.1.3, 4.2.1.5 (paragraph 5), 4.2.1.6, 4.2.1.8, 4.2.1.9, 4.2.1.10 (paragraph 3), 4.2.1.11 (paragraph 6), 4.2.1.12
-(paragraph 8), 4.2.1.13 (paragraph 1), 4.2.1.14, 4.2.1.15, 4.2.2.1 and 4.2.2.2. 4.1.2.4 paragraph 10 was reached by
+(paragraph 8), 4.2.1.13 (paragraph 1), 4.2.1.14, 4.2.1.15, 4.2.2.1 and 4.2.2.2; on 2026-12-05 A.1 in full (the bounds, paragraphs 28 to 65 and 162 to 165), 4.1 paragraphs 1 and 11, X.690 11.2 and X.680 22.7 (`docs/sources.md`). 4.1.2.4 paragraph 10 was reached by
 `rfc_grep` only. The errata of 4.2.1.1 and 4.2.1.12 (verified: the "WWW" wording of the TLS key purposes, and the reading of
 "or" for serverAuth) touch nothing the lint checks. The documents that update RFC 5280 were checked and change none of these
 rules: `rfc_info` shows RFC 9618 (policy validation algorithm), RFC 10007 (the key usage check in CRL validation, a validator
@@ -58,10 +58,65 @@ forms and no profile rule the lint checks.
 | `no-rev-avail-critical` | RFC 9608 2 ¶3: MUST be non-critical | RFC 9608 updates RFC 5280 and adds the extension |
 | `no-rev-avail-in-ca` | RFC 9608 3 ¶1 and ¶2: a certificate with noRevAvail MUST NOT have cA TRUE | |
 | `no-rev-avail-with-revocation-info` | RFC 9608 3 ¶2: MUST NOT also carry cRLDistributionPoints, freshestCRL or an AIA with an id-ad-ocsp method | An AIA that names only caIssuers is allowed |
+| `size-ub-name`, `size-ub-common-name`, `size-ub-locality-name`, `size-ub-state-name`, `size-ub-organization-name`, `size-ub-organizational-unit-name`, `size-ub-title`, `size-ub-serial-number`, `size-ub-pseudonym`, `size-ub-emailaddress-length`, `size-country-name` | A.1 ¶162: the upper bounds "MUST be regarded as mandatory"; the `SIZE` of each attribute type is in ¶28 (`X520name`), 31, 34, 37, 40, 43, 46, 55, 58 and 65 and the bounds in ¶163 | One finding per bound, MUST. See "Upper bounds" below |
+| `key-usage-not-minimal`, `reason-flags-not-minimal` | X.690 11.2.2 with X.680 22.7 (DER removes the trailing 0 bits of a named bit list), reached through RFC 5280 4.1 ¶11 (the `extnValue` holds the DER encoding) | MUST (a "shall" of DER). See "Named bit lists" below |
+
+## Upper bounds
+
+RFC 5280 A.1 gives each name attribute type a `SIZE` constraint and says (¶162) that "specifications of Upper Bounds MUST be
+regarded as mandatory" and (¶164) that bounds on string types "are measured in characters". The lint measures the
+attributes of the **issuer and the subject** (one finding is one bit however many attributes break it, and it does not say
+which name or which attribute). The types and bounds, from ¶163 and the types of ¶28 to ¶65:
+
+| Finding | Attribute types | SIZE |
+|---|---|---|
+| `size-ub-name` | name, surname, givenName, initials, generationQualifier (`X520name`) | 1 to `ub-name` = 32768 |
+| `size-ub-common-name` | commonName | 1 to 64 |
+| `size-ub-locality-name` | localityName | 1 to 128 |
+| `size-ub-state-name` | stateOrProvinceName | 1 to 128 |
+| `size-ub-organization-name` | organizationName | 1 to 64 |
+| `size-ub-organizational-unit-name` | organizationalUnitName | 1 to 64 |
+| `size-ub-title` | title | 1 to 64 |
+| `size-ub-serial-number` | serialNumber (the attribute, not the certificate's) | 1 to 64 |
+| `size-ub-pseudonym` | pseudonym | 1 to 128 |
+| `size-ub-emailaddress-length` | emailAddress (pkcs-9 1) | 1 to 255 |
+| `size-country-name` | countryName, `PrintableString (SIZE (2))`; ¶163 lists `ub-country-name-alpha-length` as 2, and ¶52 does not use the name | exactly 2 |
+
+An empty value is a violation of the lower end (`1..ub`), under the same finding. A count of characters is made for
+`UTF8String` (scalar values), `PrintableString`, `IA5String` and `NumericString` (octets, one per character),
+`BMPString` (octets over 2) and `UniversalString` (octets over 4); a `BMPString` or `UniversalString` whose octets are not a
+whole number of characters, a value that breaks the alphabet of its type (`Attribute::typed_value` fails) and a value that is
+not a string have no length to compare and are not reported (the alphabet is a different rule, and the reader keeps such a
+value). A **non-empty `TeletexString` is not counted**: an octet is not a character of T.61 and the mapping is a local matter
+(RFC 4518 2.1, RFC 5280 8 ¶22, `names.md`), so neither the octet count nor an assumed Latin-1 reading is a measurement; only
+an empty one (zero characters on any reading) is reported. The same `Teletex` limitation applies to the opt-in
+`TeletexDisplay::Latin1`, which is a rendering and does not feed the lint. Attribute types with no bound in A.1
+(`dnQualifier`, `domainComponent`, and every other) are free.
+
+Bounds of ¶163 that are **not** checked: `ub-match` (128) is listed and used by no type of the module (`rfc_grep`
+finds it only at ¶163); the X.411 bounds (`ub-common-name-length`, `ub-country-name-alpha-length` as the O/R country name,
+`ub-domain-name-length`, `ub-x121-address-length`, ... `ub-unformatted-address-length`) belong to the `ORAddress` types of A.1
+¶90 to ¶161, carried by `x400Address` of a `GeneralName`, which this crate keeps as an encoding and does not decode; they are an
+open row of the matrix (`names_more::or_address_upper_bounds`). Names inside extensions (`directoryName` in a subjectAltName,
+`authorityCertIssuer`, `nameRelativeToCRLIssuer`) are not measured either: the lint reads `issuer` and `subject`.
+
+## Named bit lists
+
+`KeyUsage` and `ReasonFlags` are `BIT STRING`s with a `NamedBitList` (RFC 5280 A.2). X.680 22.7 lets an encoding rule add or
+remove trailing 0 bits, and X.690 11.2.2 (read 2026-12-05) says DER removes them before encoding, with NOTE 2 that a value
+with no 1 bit is the single initial octet `00`. The reader already refuses such a keyUsage or `reasons` value (berkit's
+`bitstring_trailing_zeros`), so the extension is then a `malformed-extension` finding and its other rules are silent; the
+two findings say **why**: `key-usage-not-minimal` for the `keyUsage` value, `reason-flags-not-minimal` for the `reasons [1]` of
+any `DistributionPoint` of cRLDistributionPoints or freshestCRL. They are read from the raw value, so they fire whenever the
+value is a primitive `BIT STRING` that decodes (unused bits zero) and has a trailing 0 bit, and they are silent for a value
+that is not a `BIT STRING` or whose unused bits are not zero (X.690 11.2.1, a different fault, reported as malformed only).
+The walk of a distribution point list stops at the first element that does not parse. The other bit strings of a
+certificate are not named bit lists (`UniqueIdentifier`, the key, the signature), so they have no such rule. `ReasonFlags` in
+`issuingDistributionPoint` belongs to the CRL reader, not to the certificate lint.
 
 ## What it leaves out
 
-Rules that need a second certificate (the issuer's name and key identifier equal to this one's; a CA's subject matching
+The X.411 upper bounds of the `ORAddress` types and the sizes inside names that sit in extensions (see "Upper bounds"); rules that need a second certificate (the issuer's name and key identifier equal to this one's; a CA's subject matching
 the issuer field of what it issued; the subject DN being unique per CA), the content rules of names (rfc822Name as a
 Mailbox, dNSName preferred syntax, URI syntax, internationalized forms of 7.2 to 7.5), the 4.1.2.6 ¶4 rule for
 DirectoryString alternatives (the lint reports the three legacy types only), `notAfter` 99991231235959Z (4.1.2.5 ¶5, a
@@ -79,4 +134,7 @@ basicConstraints, a non-critical keyUsage, no key identifiers; 10 has no subject
 keyUsage and no subject key identifier; 12 has serial `00`; 20 and 33 a non-critical keyUsage; 23 a GeneralizedTime for
 2046). OpenSSL 3.5.6 was asked once about two of them: `openssl x509 -serial -dates` printed `serial=00` for 12 and a
 notAfter of Oct 6 2046 for 23, which `asn1parse` shows as a GeneralizedTime. `docs/notes/mutations-profile.md` records the
-mutants.
+mutants of the first 38 findings and `docs/notes/mutations-profile-bounds.md` those of the 13 above (51 findings, still one `u64`).
+None of the 40 real certificates has a size or minimality finding (the fixed set above is unchanged); the size rules are
+tested at each bound, one over, empty, in the subject and in the issuer, and by string type, with certificates built by
+the DER writer of `tests/common`.

@@ -247,7 +247,8 @@ fn an_extension_that_does_not_decode_is_a_finding_and_silences_its_rules() {
         aki(),
         extension(oids::KEY_USAGE, true, &bits(0, &[0])),
     ]);
-    assert_eq!(ids(&c), ["malformed-extension"]);
+    // No bit set is also a value DER shortens to `00` (X.690 11.2.2 NOTE 2).
+    assert_eq!(ids(&c), ["malformed-extension", "key-usage-not-minimal"]);
     // Unparsed by the strict reader: an encoded critical FALSE.
     let encoded_false = seq(&[
         &oid(oids::KEY_USAGE),
@@ -650,7 +651,7 @@ fn no_rev_avail_excludes_cas_and_revocation_pointers() {
 #[test]
 fn the_catalogue_is_consistent() {
     let all = Finding::ALL;
-    assert_eq!(all.len(), 38);
+    assert_eq!(all.len(), 51);
     for (i, a) in all.iter().enumerate() {
         assert!(
             a.id().chars().all(|c| c.is_ascii_lowercase() || c == '-'),
@@ -729,4 +730,272 @@ fn the_openssl_certificates_and_the_real_ones_lint_without_panicking() {
         }
     }
     assert!(linted > 40, "{linted}");
+}
+
+/// The size findings of a certificate whose subject, and then whose issuer, holds one attribute of this type with
+/// this encoded value. The two must agree: the rules do not care which name carries the attribute.
+fn size_ids(arcs: &[u64], value: &[u8]) -> Vec<&'static str> {
+    let n = name(&[rdn(&[atv(arcs, value)])]);
+    let mut subject = clean_end_entity();
+    subject.subject = n.clone();
+    let mut issuer = clean_end_entity();
+    issuer.issuer = n;
+    let only_sizes = |c: &Cert| {
+        ids(c)
+            .into_iter()
+            .filter(|id| id.starts_with("size-"))
+            .collect::<Vec<_>>()
+    };
+    let (s, i) = (only_sizes(&subject), only_sizes(&issuer));
+    assert_eq!(s, i, "subject and issuer differ");
+    s
+}
+
+#[test]
+fn name_attributes_keep_to_the_size_constraints_of_appendix_a() {
+    // The attribute type, the finding, the bound of A.1 paragraph 163 and the smallest size.
+    let table: &[(&[u64], &str, usize, usize)] = &[
+        (oids::AT_NAME, "size-ub-name", 32768, 1),
+        (oids::AT_SURNAME, "size-ub-name", 32768, 1),
+        (oids::AT_GIVEN_NAME, "size-ub-name", 32768, 1),
+        (oids::AT_INITIALS, "size-ub-name", 32768, 1),
+        (oids::AT_GENERATION_QUALIFIER, "size-ub-name", 32768, 1),
+        (oids::AT_COMMON_NAME, "size-ub-common-name", 64, 1),
+        (oids::AT_LOCALITY_NAME, "size-ub-locality-name", 128, 1),
+        (
+            oids::AT_STATE_OR_PROVINCE_NAME,
+            "size-ub-state-name",
+            128,
+            1,
+        ),
+        (
+            oids::AT_ORGANIZATION_NAME,
+            "size-ub-organization-name",
+            64,
+            1,
+        ),
+        (
+            oids::AT_ORGANIZATIONAL_UNIT_NAME,
+            "size-ub-organizational-unit-name",
+            64,
+            1,
+        ),
+        (oids::AT_TITLE, "size-ub-title", 64, 1),
+        (oids::AT_SERIAL_NUMBER, "size-ub-serial-number", 64, 1),
+        (oids::AT_PSEUDONYM, "size-ub-pseudonym", 128, 1),
+        (oids::AT_COUNTRY_NAME, "size-country-name", 2, 2),
+    ];
+    for &(arcs, id, max, min) in table {
+        let text = |n: usize| common::printable(&"a".repeat(n));
+        assert_eq!(size_ids(arcs, &text(max)), NONE, "{id} at {max}");
+        assert_eq!(size_ids(arcs, &text(min)), NONE, "{id} at {min}");
+        assert_eq!(size_ids(arcs, &text(max + 1)), [id], "{id} over {max}");
+        assert_eq!(size_ids(arcs, &text(0)), [id], "{id} empty");
+        if min > 1 {
+            assert_eq!(size_ids(arcs, &text(min - 1)), [id], "{id} under {min}");
+        }
+    }
+    // emailAddress is an IA5String of 1 to 255 characters.
+    let mail = |n: usize| common::ia5(&"m".repeat(n));
+    assert_eq!(size_ids(oids::EMAIL_ADDRESS, &mail(255)), NONE);
+    assert_eq!(
+        size_ids(oids::EMAIL_ADDRESS, &mail(256)),
+        ["size-ub-emailaddress-length"]
+    );
+    assert_eq!(
+        size_ids(oids::EMAIL_ADDRESS, &mail(0)),
+        ["size-ub-emailaddress-length"]
+    );
+}
+
+#[test]
+fn sizes_are_counted_in_characters_by_string_type() {
+    let cn_ids = |value: &[u8]| size_ids(oids::AT_COMMON_NAME, value);
+    // UTF8String: 64 two-octet characters are 128 octets and within ub-common-name (A.1 paragraph 164).
+    assert_eq!(cn_ids(&common::utf8(&"\u{e9}".repeat(64))), NONE);
+    assert_eq!(
+        cn_ids(&common::utf8(&"\u{e9}".repeat(65))),
+        ["size-ub-common-name"]
+    );
+    // A four-octet character is one character.
+    assert_eq!(cn_ids(&common::utf8(&"\u{1f600}".repeat(64))), NONE);
+    // BMPString, two octets a character, and UniversalString, four.
+    let bmp = |chars: usize| tlv(0x1e, &[0u8, b'x'].repeat(chars));
+    let universal = |chars: usize| tlv(0x1c, &[0u8, 0, 0, b'x'].repeat(chars));
+    assert_eq!(cn_ids(&bmp(64)), NONE);
+    assert_eq!(cn_ids(&bmp(65)), ["size-ub-common-name"]);
+    assert_eq!(cn_ids(&universal(64)), NONE);
+    assert_eq!(cn_ids(&universal(65)), ["size-ub-common-name"]);
+    // A BMPString or UniversalString that is not whole characters has no length to compare.
+    assert_eq!(cn_ids(&tlv(0x1e, &[0u8; 131])), NONE);
+    assert_eq!(cn_ids(&tlv(0x1c, &[0u8; 259])), NONE);
+    // NumericString and IA5String count their octets.
+    assert_eq!(cn_ids(&tlv(0x12, "1".repeat(64).as_bytes())), NONE);
+    assert_eq!(
+        cn_ids(&tlv(0x12, "1".repeat(65).as_bytes())),
+        ["size-ub-common-name"]
+    );
+    assert_eq!(cn_ids(&common::ia5(&"a".repeat(64))), NONE);
+    assert_eq!(
+        cn_ids(&common::ia5(&"a".repeat(65))),
+        ["size-ub-common-name"]
+    );
+    // TeletexString: an octet is not a character, so only the empty value is counted.
+    assert_eq!(cn_ids(&tlv(0x14, &[b'x'; 200])), NONE);
+    assert_eq!(cn_ids(&tlv(0x14, b"")), ["size-ub-common-name"]);
+    // A value that breaks its alphabet, or is not a string, is not measured here.
+    assert_eq!(cn_ids(&common::printable(&"@".repeat(65))), NONE);
+    assert_eq!(cn_ids(&int(5)), NONE);
+    // An attribute type without a bound is free: dnQualifier and domainComponent.
+    let long = "a".repeat(5000);
+    assert_eq!(
+        size_ids(oids::AT_DN_QUALIFIER, &common::printable(&long)),
+        NONE
+    );
+    assert_eq!(
+        size_ids(&[0, 9, 2342, 19_200_300, 100, 1, 25], &common::ia5(&long)),
+        NONE
+    );
+}
+
+#[test]
+fn a_size_finding_is_one_bit_however_many_attributes_break_it() {
+    let long = common::utf8(&"a".repeat(65));
+    let mut c = clean_end_entity();
+    c.subject = name(&[
+        rdn(&[atv(oids::AT_COMMON_NAME, &long)]),
+        rdn(&[atv(oids::AT_COMMON_NAME, &long)]),
+        rdn(&[atv(oids::AT_ORGANIZATION_NAME, &long)]),
+    ]);
+    c.issuer = name(&[rdn(&[atv(oids::AT_COMMON_NAME, &long)])]);
+    assert_eq!(
+        ids(&c),
+        ["size-ub-common-name", "size-ub-organization-name"]
+    );
+    // Every size finding is a MUST: A.1 paragraph 162 says the bounds "MUST be regarded as mandatory".
+    for f in [
+        SizeName,
+        SizeCommonName,
+        SizeLocalityName,
+        SizeStateName,
+        SizeOrganizationName,
+        SizeOrganizationalUnitName,
+        SizeTitle,
+        SizeSerialNumber,
+        SizePseudonym,
+        SizeEmailAddress,
+        SizeCountryName,
+    ] {
+        assert_eq!(f.requirement(), Requirement::Must);
+    }
+}
+
+/// A `cRLDistributionPoints` value with one distribution point per `reasons` bit string given.
+fn crl_dp(reasons: &[Option<Vec<u8>>]) -> Vec<u8> {
+    let points: Vec<Vec<u8>> = reasons
+        .iter()
+        .map(|r| {
+            let name = ctx(
+                0,
+                true,
+                &ctx(0, true, &tlv(0x86, b"http://crl.example/a.crl")),
+            );
+            match r {
+                Some(content) => seq(&[&name, &tlv(0x81, content)]),
+                None => seq(&[&name]),
+            }
+        })
+        .collect();
+    let refs: Vec<&[u8]> = points.iter().map(Vec::as_slice).collect();
+    seq(&refs)
+}
+
+#[test]
+fn a_named_bit_list_keeps_no_trailing_zero_bit() {
+    // keyUsage: digitalSignature alone is `03 02 07 80`; the same bit with the pad moved is not minimal.
+    let ku_ids = |critical: bool, unused: u8, data: &[u8]| {
+        ids(&Cert::default().extensions(&[
+            ski(),
+            aki(),
+            extension(oids::KEY_USAGE, critical, &bits(unused, data)),
+        ]))
+    };
+    assert_eq!(ku_ids(true, 7, &[0x80]), NONE);
+    // decipherOnly (bit 8) needs two octets and its last bit is set.
+    assert_eq!(ku_ids(true, 7, &[0x00, 0x80]), NONE);
+    // The 8-bit form of digitalSignature, 8 bits with seven zeros after the 1.
+    assert_eq!(
+        ku_ids(true, 0, &[0x80]),
+        ["malformed-extension", "key-usage-not-minimal"]
+    );
+    // 9 bits with the ninth zero.
+    assert_eq!(
+        ku_ids(true, 7, &[0x80, 0x00]),
+        ["malformed-extension", "key-usage-not-minimal"]
+    );
+    // 2 bits, `10`.
+    assert_eq!(
+        ku_ids(true, 6, &[0x80]),
+        ["malformed-extension", "key-usage-not-minimal"]
+    );
+    // A non-zero unused bit is a different fault (X.690 11.2.1): malformed, not "not minimal".
+    assert_eq!(ku_ids(true, 6, &[0x81]), ["malformed-extension"]);
+    // A value that is not a primitive BIT STRING is only malformed.
+    let not_bits = Cert::default().extensions(&[
+        ski(),
+        aki(),
+        extension(oids::KEY_USAGE, true, &octets(&[0x00, 0x80, 0x00])),
+    ]);
+    assert_eq!(ids(&not_bits), ["malformed-extension"]);
+    // The rule belongs to keyUsage: the same bit string under another extension is not its business.
+    let other = Cert::default().extensions(&[
+        ski(),
+        aki(),
+        ku(true, DIGITAL_SIGNATURE),
+        extension(&[1, 2, 3, 4], false, &bits(0, &[0x80])),
+    ]);
+    assert_eq!(ids(&other), NONE);
+    assert_eq!(KeyUsageNotMinimal.requirement(), Requirement::Must);
+
+    // cRLDistributionPoints and freshestCRL: the `reasons` of any point.
+    let crldp = |value: &[u8]| {
+        ids(&Cert::default().extensions(&[
+            ski(),
+            aki(),
+            ku(true, DIGITAL_SIGNATURE),
+            extension(oids::CRL_DISTRIBUTION_POINTS, false, value),
+        ]))
+    };
+    let freshest = |value: &[u8]| {
+        ids(&Cert::default().extensions(&[
+            ski(),
+            aki(),
+            ku(true, DIGITAL_SIGNATURE),
+            extension(oids::FRESHEST_CRL, false, value),
+        ]))
+    };
+    let minimal = vec![6, 0x40]; // keyCompromise: `01`
+    let trailing = vec![5, 0x40]; // `010`
+    assert_eq!(crldp(&crl_dp(&[None])), NONE);
+    assert_eq!(crldp(&crl_dp(&[Some(minimal.clone())])), NONE);
+    assert_eq!(
+        crldp(&crl_dp(&[Some(trailing.clone())])),
+        ["malformed-extension", "reason-flags-not-minimal"]
+    );
+    // The second point is the one at fault.
+    assert_eq!(
+        crldp(&crl_dp(&[Some(minimal.clone()), Some(trailing.clone())])),
+        ["malformed-extension", "reason-flags-not-minimal"]
+    );
+    assert_eq!(freshest(&crl_dp(&[Some(minimal)])), NONE);
+    // An element of the list that is not a SEQUENCE is not a distribution point, whatever it holds.
+    assert_eq!(
+        crldp(&seq(&[&tlv(0x31, &tlv(0x81, &[5, 0x40]))])),
+        ["malformed-extension"]
+    );
+    assert_eq!(
+        freshest(&crl_dp(&[Some(trailing)])),
+        ["malformed-extension", "reason-flags-not-minimal"]
+    );
+    assert_eq!(ReasonFlagsNotMinimal.requirement(), Requirement::Must);
 }

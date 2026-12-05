@@ -88,3 +88,20 @@ Unread: RFC 4055 §4 (OAEP), RFC 8692 appendix A, RFC 9881 §5 to §8 and append
 (key usage, private key, names, module), SEC1, FIPS 186, X9.62.
 
 X.690 (02/2021) §8.19.2 and §8.19.4 were read through `itu_read` on 2026-12-04 (the contents of an object identifier: seven bits of each subidentifier octet, the first subidentifier is (X*40)+Y); they are the basis of `display::Oid`.
+
+## Read for the upper bounds and the named bit lists (2026-12-05)
+
+RFC 5280 Appendix A.1 was read in full through `rfc_read` (`RFC5280§A.1`, lines 6236-7079): the `SIZE` constraints of the
+attribute types of a name (paragraphs 28, 31, 34, 37, 40, 43, 46, 52, 55, 58, 65), the list of upper bounds (paragraph 163:
+`ub-name` 32768, `ub-common-name` 64, `ub-locality-name` 128, `ub-state-name` 128, `ub-organization-name` 64,
+`ub-organizational-unit-name` 64, `ub-title` 64, `ub-serial-number` 64, `ub-match` 128, `ub-emailaddress-length` 255,
+`ub-pseudonym` 128 and the X.411 bounds of the O/R address types), the sentence that the bounds "MUST be regarded as
+mandatory" (paragraph 162) and the note that the bounds on string types "are measured in characters" (paragraph 164).
+`rfc_grep` found `ub-match` only in the list (paragraph 163): no type of the module uses it. RFC 5280 4.1 paragraph 1 and
+paragraph 11 (read) say the certificate is DER and the `extnValue` holds a DER encoding.
+
+X.690 (02/2021) §11.2 (11.2.1 unused bits zero; 11.2.2 where X.680 22.7 applies "the bitstring shall have all trailing 0 bits
+removed before it is encoded", NOTE 2: a value with no 1 bit is encoded with length 1 and initial octet 0) and X.680 (02/2021)
+§22.7 (a `NamedBitList` lets encoding rules add or remove trailing 0 bits) were read through `itu_read` on 2026-12-05; the
+primarysource index that failed on 2026-12-04 (table above) read this time. Clauses 10 and 11 of X.690 were listed
+(`itu_outline`): no restriction on `INTEGER` or `NULL`.

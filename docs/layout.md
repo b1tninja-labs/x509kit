@@ -42,6 +42,8 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
 - `keys.md`: the stand-alone SPKI reader, the RSA and EC key accessors and the RFC 4514 escaper added for the `tlskit-pki` adapter.
 - `mutations.md`: the mutants applied to prove the tests can fail, and the survivors.
+- `ci.md`: the CI run recorded for the MSRV and `no_std` row, with its URL, commit and jobs, and what the record does not show.
+- `mutations-profile-bounds.md`: the mutants applied to the `ub-*` size findings and the named-bit-list findings of the profile lint, and to the opt-in Latin-1 Teletex rendering.
 - `mutations-profile.md`: the mutants applied to the profile lint and to the wide arc rendering, and what killed them.
 - `names.md`: names, the SET OF decision, the RFC 4514 renderer, wide arcs and what is known about TeletexString.
 - `oracles.md`: every fixture, how it was made, and what the OpenSSL comparison showed.

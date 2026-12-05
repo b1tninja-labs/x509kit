@@ -439,3 +439,76 @@ fn names_inside_an_extension_decode_with_the_same_rules() {
             .is_empty()
     );
 }
+
+fn render_with(der: &[u8], teletex: x509kit::display::TeletexDisplay) -> String {
+    let n = Name::decode(der, &Policy::LENIENT).unwrap();
+    Rfc4514(n).with_teletex(teletex).to_string()
+}
+
+#[test]
+fn teletex_display_defaults_to_hex_and_latin1_is_opt_in() {
+    use x509kit::display::TeletexDisplay::{Hex, Latin1};
+    assert_eq!(x509kit::display::TeletexDisplay::default(), Hex);
+    let accented = cn_of(tlv(0x14, &[0x41, 0xe9]));
+    // The default rendering and the explicit Hex one are the one the crate always had.
+    assert_eq!(render(&accented), "CN=#140241E9");
+    assert_eq!(render_with(&accented, Hex), "CN=#140241E9");
+    // Opt in: each octet is the ISO 8859-1 character (OpenSSL 3.5.6 prints this octet as the same letter,
+    // `docs/notes/names.md`).
+    assert_eq!(render_with(&accented, Latin1), "CN=A\u{e9}");
+    assert_eq!(render_with(&cn_of(tlv(0x14, &[0xff])), Latin1), "CN=\u{ff}");
+    assert_eq!(render_with(&cn_of(tlv(0x14, b"plain")), Latin1), "CN=plain");
+    assert_eq!(
+        render_with(&cn_of(tlv(0x14, b"plain")), Hex),
+        "CN=#1405706C61696E"
+    );
+}
+
+#[test]
+fn latin1_teletex_is_escaped_like_any_other_string() {
+    use x509kit::display::TeletexDisplay::Latin1;
+    let case = |octets: &[u8]| render_with(&cn_of(tlv(0x14, octets)), Latin1);
+    assert_eq!(case(b"a,b+c"), "CN=a\\,b\\+c");
+    assert_eq!(case(b" x"), "CN=\\ x");
+    assert_eq!(case(b"x "), "CN=x\\ ");
+    assert_eq!(case(b"#x"), "CN=\\#x");
+    assert_eq!(case(&[0x00]), "CN=\\00");
+    assert_eq!(case(&[0x1b]), "CN=\\1B");
+    // The C1 control U+0085 is two UTF-8 octets, both escaped; U+00A0 is a printable character.
+    assert_eq!(case(&[0x85]), "CN=\\C2\\85");
+    assert_eq!(case(&[0xa0]), "CN=\u{a0}");
+    // An empty value has no character: it is empty, not `#1400`.
+    assert_eq!(case(b""), "CN=");
+    assert_eq!(
+        render_with(
+            &cn_of(tlv(0x14, b"")),
+            x509kit::display::TeletexDisplay::Hex
+        ),
+        "CN=#1400"
+    );
+}
+
+#[test]
+fn the_teletex_mode_changes_nothing_but_teletex_values_of_listed_types() {
+    use x509kit::display::TeletexDisplay::{Hex, Latin1};
+    let n = name(&[
+        rdn(&[atv(oids::AT_COUNTRY_NAME, &printable("US"))]),
+        rdn(&[
+            atv(oids::AT_ORGANIZATION_NAME, &tlv(0x14, &[0x53, 0xe9])),
+            atv(oids::AT_ORGANIZATIONAL_UNIT_NAME, &utf8("u")),
+        ]),
+        rdn(&[atv(oids::AT_COMMON_NAME, &tlv(0x1e, &[0, 0x41]))]),
+        rdn(&[atv(oids::AT_LOCALITY_NAME, &int(5))]),
+        // A type without a short name is `#` whatever the mode, as is any type of value that is not a string.
+        rdn(&[atv(oids::AT_TITLE, &tlv(0x14, &[0x78]))]),
+    ]);
+    assert_eq!(
+        render_with(&n, Hex),
+        "2.5.4.12=#140178,L=#020105,CN=A,OU=u+O=#140253E9,C=US"
+    );
+    assert_eq!(
+        render_with(&n, Latin1),
+        "2.5.4.12=#140178,L=#020105,CN=A,OU=u+O=S\u{e9},C=US"
+    );
+    assert_eq!(render(&n), render_with(&n, Hex));
+}

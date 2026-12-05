@@ -148,19 +148,71 @@ impl Display for Iso<'_> {
 /// two hex digits per UTF-8 octet), which the RFC allows ("other characters may be escaped") and a terminal needs
 /// (see [`escape_rfc4514`]). A string value that
 /// is not valid for its type prints in the `#` form instead of failing. `TeletexString` has no mapping here and
-/// prints in the `#` form.
+/// prints in the `#` form; [`Rfc4514::with_teletex`] with [`TeletexDisplay::Latin1`] opts in to the reading as
+/// ISO 8859-1 that legacy implementations assume (RFC 5280 8 paragraph 22).
 ///
 /// **Display only.** See the module documentation.
 #[derive(Clone, Copy, Debug)]
 pub struct Rfc4514<'a>(pub Name<'a>);
 
+impl<'a> Rfc4514<'a> {
+    /// The same rendering with the given treatment of a `TeletexString` value.
+    #[must_use]
+    pub const fn with_teletex(self, teletex: TeletexDisplay) -> Rfc4514With<'a> {
+        Rfc4514With {
+            name: self.0,
+            teletex,
+        }
+    }
+}
+
 impl Display for Rfc4514<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        let total = self.0.rdns().count();
+        Rfc4514With {
+            name: self.0,
+            teletex: TeletexDisplay::Hex,
+        }
+        .fmt(f)
+    }
+}
+
+/// How [`Rfc4514With`] prints the value of a `TeletexString` attribute that has an RFC 4514 short name.
+///
+/// There is no standard mapping from `TeletexString` (T.61) to Unicode: RFC 4518 2.1 calls it a local matter and
+/// its use NOT RECOMMENDED, while RFC 5280 8 paragraph 22 says legacy implementations carry ISO 8859-1 text in the
+/// type. The default therefore stays the form RFC 4514 2.4 gives a value with no UTF-8 string form, and the
+/// reading as ISO 8859-1 is an opt-in (`docs/notes/names.md`; the owner's decision on the mapping, `ROADMAP.md` M7, is still open).
+/// A value of an attribute type without a short name is always in the `#` form, as before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TeletexDisplay {
+    /// `#` and the hexadecimal of the whole encoding (RFC 4514 2.4 paragraph 1). The default.
+    #[default]
+    Hex,
+    /// Each octet is the character of the same number, U+0000 to U+00FF (ISO 8859-1), escaped like any other
+    /// string. Exact for the text OpenSSL and the legacy encoders write; wrong for real T.61 text that uses
+    /// escape sequences or prefix octets for diacritical marks.
+    Latin1,
+}
+
+/// A [`Name`] as an RFC 4514 string with an explicit [`TeletexDisplay`]; [`Rfc4514`] is this with the default.
+///
+/// **Display only.** See the module documentation.
+#[derive(Clone, Copy, Debug)]
+pub struct Rfc4514With<'a> {
+    /// The name to print.
+    pub name: Name<'a>,
+    /// How to print a `TeletexString` value.
+    pub teletex: TeletexDisplay,
+}
+
+impl Display for Rfc4514With<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let total = self.name.rdns().count();
         let skip = total.saturating_sub(MAX_RDNS);
         let mut table: [Option<Rdn<'_>>; MAX_RDNS] = [None; MAX_RDNS];
         let mut kept = 0usize;
-        for (slot, rdn) in table.iter_mut().zip(self.0.rdns().skip(skip)) {
+        for (slot, rdn) in table.iter_mut().zip(self.name.rdns().skip(skip)) {
             *slot = Some(rdn);
             kept += 1;
         }
@@ -170,7 +222,7 @@ impl Display for Rfc4514<'_> {
                 f.write_char(',')?;
             }
             first = false;
-            write_rdn(f, *rdn)?;
+            write_rdn(f, *rdn, self.teletex)?;
         }
         if skip > 0 {
             write!(f, ",<{skip} more elided>")?;
@@ -179,12 +231,12 @@ impl Display for Rfc4514<'_> {
     }
 }
 
-fn write_rdn(f: &mut Formatter<'_>, rdn: Rdn<'_>) -> fmt::Result {
+fn write_rdn(f: &mut Formatter<'_>, rdn: Rdn<'_>, teletex: TeletexDisplay) -> fmt::Result {
     for (i, attr) in rdn.attributes().enumerate() {
         if i > 0 {
             f.write_char('+')?;
         }
-        write_attribute(f, &attr)?;
+        write_attribute(f, &attr, teletex)?;
     }
     Ok(())
 }
@@ -208,7 +260,11 @@ fn short_name(oid: &ObjectIdentifier<'_>) -> Option<&'static str> {
         .map(|(_, n)| *n)
 }
 
-fn write_attribute(f: &mut Formatter<'_>, attr: &Attribute<'_>) -> fmt::Result {
+fn write_attribute(
+    f: &mut Formatter<'_>,
+    attr: &Attribute<'_>,
+    teletex: TeletexDisplay,
+) -> fmt::Result {
     let short = short_name(&attr.oid);
     match short {
         Some(n) => f.write_str(n)?,
@@ -227,6 +283,9 @@ fn write_attribute(f: &mut Formatter<'_>, attr: &Attribute<'_>) -> fmt::Result {
         ) => write_escaped(f, s.chars()),
         Ok(AttributeValue::Bmp(b)) => write_decoded(f, attr, b, 2),
         Ok(AttributeValue::Universal(b)) => write_decoded(f, attr, b, 4),
+        Ok(AttributeValue::Teletex(b)) if teletex == TeletexDisplay::Latin1 => {
+            write_escaped(f, b.iter().map(|&octet| char::from(octet)))
+        }
         _ => write_hash(f, attr.value),
     }
 }

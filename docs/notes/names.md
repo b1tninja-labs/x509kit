@@ -41,3 +41,17 @@ BMPString, and for an emoji UTF8String, never UniversalString), and the Python p
 (`oracles_more::second_reader_differential`, eight disagreements, all this and the dotted-decimal rule). A mapping to
 ISO 8859-1 would be exact for those certificates and wrong for any real T.61 text with escape sequences or diacritic prefix
 octets; the `#` form is never wrong and never readable. No change was made.
+
+**TeletexString: the opt-in rendering (2026-12-05).** The default is unchanged: `display::Rfc4514` prints a `TeletexString`
+in the `#` form. `Rfc4514::with_teletex(display::TeletexDisplay::Latin1)` (a `display::Rfc4514With`) prints the value of a
+`TeletexString` attribute that has an RFC 4514 short name as ISO 8859-1: each octet is the character of the same number
+(U+0000 to U+00FF), escaped by the same rules as any other string (`\,`, a leading space or `#`, a trailing space,
+and every control character U+0000 to U+001F, U+007F and U+0080 to U+009F as hex, so `85` prints `\C2\85`; U+00A0 is
+printed as it is). An attribute type with no short name stays in the `#` form in both modes, as does every value that is
+not a `TeletexString`. This is what OpenSSL 3.5.6 and the Python pkix reader print for the fixtures (`more_legacy_names.der`,
+octet `E9` as `é`), so the two modes bracket what the oracles do; it is wrong for T.61 text that uses escape sequences or
+prefix octets for diacritical marks, which is why it is not the default. `TeletexDisplay` is `#[non_exhaustive]`: a
+decision of the owner for a different default, or a real T.61 table, adds a variant or changes `Default` without breaking
+a caller. The decision itself stays open (`ROADMAP.md` M7). Tests: `names::teletex_display_defaults_to_hex_and_latin1_is_opt_in`,
+`names::latin1_teletex_is_escaped_like_any_other_string`, `names::the_teletex_mode_changes_nothing_but_teletex_values_of_listed_types`;
+mutants in `mutations-profile-bounds.md`.

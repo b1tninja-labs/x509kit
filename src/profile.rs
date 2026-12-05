@@ -20,8 +20,12 @@
 //! }
 //! ```
 
+use berkit::Mode;
+use berkit::bitstring::{BitString, named_bit_list_len};
+
 use crate::algorithms_more::SignatureAlgorithm;
 use crate::cert::Certificate;
+use crate::der::{BIT_STRING, is_context, is_sequence, is_universal, kids, parse_exact};
 use crate::ext::{Decoded, Extension, ParsedExtension};
 use crate::extvals::{AuthorityKeyIdentifier, BasicConstraints, KeyUsage, KeyUsageBit};
 use crate::general_name::{GeneralName, GeneralNames};
@@ -166,6 +170,32 @@ findings! {
         "noRevAvail is present in a certificate with cA asserted.";
     NoRevAvailWithRevocationInfo, "no-rev-avail-with-revocation-info", Must, "RFC 9608 3 paragraph 2",
         "noRevAvail is present beside cRLDistributionPoints, freshestCRL or an id-ad-ocsp access method.";
+    SizeName, "size-ub-name", Must, "RFC 5280 A.1 paragraphs 28, 162 and 163",
+        "An issuer or subject name, surname, givenName, initials or generationQualifier is empty or longer than ub-name (32768 characters).";
+    SizeCommonName, "size-ub-common-name", Must, "RFC 5280 A.1 paragraphs 31, 162 and 163",
+        "An issuer or subject commonName is empty or longer than ub-common-name (64 characters).";
+    SizeLocalityName, "size-ub-locality-name", Must, "RFC 5280 A.1 paragraphs 34, 162 and 163",
+        "An issuer or subject localityName is empty or longer than ub-locality-name (128 characters).";
+    SizeStateName, "size-ub-state-name", Must, "RFC 5280 A.1 paragraphs 37, 162 and 163",
+        "An issuer or subject stateOrProvinceName is empty or longer than ub-state-name (128 characters).";
+    SizeOrganizationName, "size-ub-organization-name", Must, "RFC 5280 A.1 paragraphs 40, 162 and 163",
+        "An issuer or subject organizationName is empty or longer than ub-organization-name (64 characters).";
+    SizeOrganizationalUnitName, "size-ub-organizational-unit-name", Must, "RFC 5280 A.1 paragraphs 43, 162 and 163",
+        "An issuer or subject organizationalUnitName is empty or longer than ub-organizational-unit-name (64 characters).";
+    SizeTitle, "size-ub-title", Must, "RFC 5280 A.1 paragraphs 46, 162 and 163",
+        "An issuer or subject title is empty or longer than ub-title (64 characters).";
+    SizeSerialNumber, "size-ub-serial-number", Must, "RFC 5280 A.1 paragraphs 55, 162 and 163",
+        "An issuer or subject serialNumber attribute is empty or longer than ub-serial-number (64 characters).";
+    SizePseudonym, "size-ub-pseudonym", Must, "RFC 5280 A.1 paragraphs 58, 162 and 163",
+        "An issuer or subject pseudonym is empty or longer than ub-pseudonym (128 characters).";
+    SizeEmailAddress, "size-ub-emailaddress-length", Must, "RFC 5280 A.1 paragraphs 65, 162 and 163",
+        "An issuer or subject emailAddress is empty or longer than ub-emailaddress-length (255 characters).";
+    SizeCountryName, "size-country-name", Must, "RFC 5280 A.1 paragraph 52 (and ub-country-name-alpha-length, paragraph 163)",
+        "An issuer or subject countryName is not exactly two characters.";
+    KeyUsageNotMinimal, "key-usage-not-minimal", Must, "RFC 5280 4.1 paragraph 11 and A.2 (KeyUsage); X.690 11.2.2",
+        "The keyUsage bit string keeps a trailing zero bit, which DER removes from a named bit list.";
+    ReasonFlagsNotMinimal, "reason-flags-not-minimal", Must, "RFC 5280 4.1 paragraph 11 and A.2 (ReasonFlags); X.690 11.2.2",
+        "A reasons bit string of cRLDistributionPoints or freshestCRL keeps a trailing zero bit, which DER removes from a named bit list.";
 }
 
 const _: () = assert!(Finding::ALL.len() <= 64);
@@ -275,6 +305,8 @@ pub fn lint_with(cert: &Certificate<'_>, policy: &Policy) -> Findings {
     if has_legacy_string(cert.tbs.issuer) {
         out.insert(Finding::LegacyStringInIssuer);
     }
+    sizes(cert.tbs.subject, &mut out);
+    sizes(cert.tbs.issuer, &mut out);
     criticality(cert, policy, &mut out);
     structure(cert, policy, &mut out);
     out
@@ -291,6 +323,114 @@ fn serial(cert: &Certificate<'_>, out: &mut Findings) {
     if negative || serial == [0] {
         out.insert(Finding::SerialNotPositive);
     }
+}
+
+/// The attribute types of RFC 5280 A.1 that carry a `SIZE` constraint: the arcs, the finding and the smallest and
+/// largest number of characters. Every one is `SIZE (1..ub)`, except `X520countryName`, which is `SIZE (2)`.
+const SIZES: &[(&[u64], Finding, usize, usize)] = &[
+    (oids::AT_NAME, Finding::SizeName, 1, 32768),
+    (oids::AT_SURNAME, Finding::SizeName, 1, 32768),
+    (oids::AT_GIVEN_NAME, Finding::SizeName, 1, 32768),
+    (oids::AT_INITIALS, Finding::SizeName, 1, 32768),
+    (oids::AT_GENERATION_QUALIFIER, Finding::SizeName, 1, 32768),
+    (oids::AT_COMMON_NAME, Finding::SizeCommonName, 1, 64),
+    (oids::AT_LOCALITY_NAME, Finding::SizeLocalityName, 1, 128),
+    (
+        oids::AT_STATE_OR_PROVINCE_NAME,
+        Finding::SizeStateName,
+        1,
+        128,
+    ),
+    (
+        oids::AT_ORGANIZATION_NAME,
+        Finding::SizeOrganizationName,
+        1,
+        64,
+    ),
+    (
+        oids::AT_ORGANIZATIONAL_UNIT_NAME,
+        Finding::SizeOrganizationalUnitName,
+        1,
+        64,
+    ),
+    (oids::AT_TITLE, Finding::SizeTitle, 1, 64),
+    (oids::AT_SERIAL_NUMBER, Finding::SizeSerialNumber, 1, 64),
+    (oids::AT_PSEUDONYM, Finding::SizePseudonym, 1, 128),
+    (oids::EMAIL_ADDRESS, Finding::SizeEmailAddress, 1, 255),
+    (oids::AT_COUNTRY_NAME, Finding::SizeCountryName, 2, 2),
+];
+
+/// The length of a string value in characters (A.1 paragraph 164: bounds "are measured in characters"), or `None`
+/// when it cannot be told: a value that is not a string or breaks its alphabet, a `BMPString` or `UniversalString`
+/// that is not a whole number of characters, and a non-empty `TeletexString`, whose octets are not characters (the
+/// mapping is local, RFC 5280 8 paragraph 22, `docs/notes/names.md`) so no count is made of it. An empty
+/// `TeletexString` has no character either way.
+fn characters(value: AttributeValue<'_>) -> Option<usize> {
+    match value {
+        AttributeValue::Utf8(s) => Some(s.chars().count()),
+        AttributeValue::Printable(s) | AttributeValue::Ia5(s) | AttributeValue::Numeric(s) => {
+            Some(s.len())
+        }
+        AttributeValue::Bmp(b) => (b.len() % 2 == 0).then_some(b.len() / 2),
+        AttributeValue::Universal(b) => (b.len() % 4 == 0).then_some(b.len() / 4),
+        AttributeValue::Teletex(b) => b.is_empty().then_some(0),
+        AttributeValue::Other(_) => None,
+    }
+}
+
+/// RFC 5280 A.1: the `SIZE` constraints of the attribute types of a name, which the module says "MUST be regarded
+/// as mandatory" (paragraph 162).
+fn sizes(name: Name<'_>, out: &mut Findings) {
+    for rdn in name.rdns() {
+        for attribute in rdn.attributes() {
+            let Some(&(_, finding, min, max)) = SIZES
+                .iter()
+                .find(|(arcs, ..)| oids::is(&attribute.oid, arcs))
+            else {
+                continue;
+            };
+            let Some(length) = attribute.typed_value().ok().and_then(characters) else {
+                continue;
+            };
+            if length < min || length > max {
+                out.insert(finding);
+            }
+        }
+    }
+}
+
+/// True when `content` (the contents octets of a primitive `BIT STRING`) is a well-formed value that keeps a
+/// trailing zero bit: the value DER shortens when the type has a `NamedBitList` (X.690 11.2.2). A value that does
+/// not decode, or whose unused bits are not zero, is some other fault and is not reported here.
+fn named_bits_not_minimal(content: &[u8]) -> bool {
+    BitString::decode(content, Mode::Der, false)
+        .is_ok_and(|b| named_bit_list_len(b.data(), b.bit_len()) < b.bit_len())
+}
+
+/// `keyUsage` is a `KeyUsage ::= BIT STRING { ... }` named bit list.
+fn key_usage_not_minimal(ext: &ParsedExtension<'_>, policy: &Policy) -> bool {
+    parse_exact(ext.value, &policy.limits).is_ok_and(|tlv| {
+        is_universal(&tlv, BIT_STRING, false) && named_bits_not_minimal(tlv.content())
+    })
+}
+
+/// A `reasons [1] ReasonFlags` of any `DistributionPoint` of a `cRLDistributionPoints` or `freshestCRL` value
+/// keeps a trailing zero bit. The walk stops at the first element that does not parse.
+fn reasons_not_minimal(ext: &ParsedExtension<'_>, policy: &Policy) -> bool {
+    let Ok(list) = parse_exact(ext.value, &policy.limits) else {
+        return false;
+    };
+    if !is_sequence(&list) {
+        return false;
+    }
+    kids(&list)
+        .map_while(Result::ok)
+        .filter(is_sequence)
+        .any(|point| {
+            kids(&point)
+                .map_while(Result::ok)
+                .any(|f| is_context(&f, 1, false) && named_bits_not_minimal(f.content()))
+        })
 }
 
 fn has_legacy_string(name: Name<'_>) -> bool {
@@ -373,6 +513,15 @@ fn criticality(cert: &Certificate<'_>, policy: &Policy, out: &mut Findings) {
             if oids::is(&ext.oid, arcs) && ext.critical != *wants_critical {
                 out.insert(*finding);
             }
+        }
+        if oids::is(&ext.oid, oids::KEY_USAGE) && key_usage_not_minimal(&ext, policy) {
+            out.insert(Finding::KeyUsageNotMinimal);
+        }
+        if (oids::is(&ext.oid, oids::CRL_DISTRIBUTION_POINTS)
+            || oids::is(&ext.oid, oids::FRESHEST_CRL))
+            && reasons_not_minimal(&ext, policy)
+        {
+            out.insert(Finding::ReasonFlagsNotMinimal);
         }
         match ext.decode(policy) {
             Err(_) => out.insert(Finding::MalformedExtension),
