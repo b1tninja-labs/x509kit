@@ -145,14 +145,14 @@ The `[ok]` rows are built (tests under `tests/keys.rs`); every `[open]` row is a
 
 ### M6 CRL reader
 
-Open: every row is an ignored stub under `tests/crl.rs`; the implementer reads the unread anchors through `primarysource` first.
+Built: `src/crl.rs` and `tests/crl.rs`; the anchors were read through `primarysource` (`docs/sources.md`), the OpenSSL fixtures are labelled in `docs/notes/oracles.md` and the CRL notes are in `docs/notes/crl.md`.
 
 | Status | Obligation | Anchor | Test |
 |---|---|---|---|
-| [open] | A `CertificateList` reader mirroring the certificate reader: version v2 only when present, signature algorithm equality, issuer, thisUpdate and optional nextUpdate, revokedCertificates entries (serial, revocationDate, entry extensions), crlExtensions, with the same strict default and policy. Depends on: reader::rfc_5280_c1_certificate_is_read_field_by_field. | RFC 5280 §A.1 (`CertificateList`, `TBSCertList`, read); §5 (outline only) | `crl::tbs_cert_list_reader` |
-| [open] | CRL extensions: cRLNumber, deltaCRLIndicator, issuingDistributionPoint (the at-most-one-TRUE rule), and authorityKeyIdentifier and freshestCRL reuse. Depends on: extensions::authority_key_identifier_rules. | RFC 5280 §A.2 (read); §5.2 (outline only) | `crl::crl_extensions` |
-| [open] | CRL entry extensions: reasonCode (the ENUMERATED values of A.2, with 7 unassigned), invalidityDate, certificateIssuer, holdInstructionCode. Depends on: time::unix_seconds_match_python_timegm. | RFC 5280 §A.2 (`CRLReason`, `InvalidityDate`, read); §5.3 (outline only) | `crl::crl_entry_extensions` |
-| [open] | The RFC 5280 C.4 CRL (rebuilt from the dump, as C.1 was) and OpenSSL-generated CRLs compared with `openssl crl -text`. Depends on: reader::rfc_5280_c1_certificate_is_read_field_by_field. | RFC 5280 §C.4 (outline only) | `crl::crl_fixtures_and_oracles` |
+| [ok] | A `CertificateList` reader mirroring the certificate reader: version v2 only when present, signature algorithm equality, issuer, thisUpdate and optional nextUpdate, revokedCertificates entries (serial, revocationDate, entry extensions), crlExtensions, with the same strict default and policy. Depends on: reader::rfc_5280_c1_certificate_is_read_field_by_field. | RFC 5280 §A.1 (`CertificateList`, `TBSCertList`, read); §5.1 (read) | `crl::tbs_cert_list_reader`; `crl::revoked_entries_iterate_lazily_and_work_is_bounded`; `crl::the_signed_slices_are_subslices_of_the_input`; `crl::crl_truncating_at_every_length_never_panics_and_never_reads`; `crl::crl_flipping_every_bit_never_panics`; `crl::crl_random_mutations_never_panic`; `crl::crl_nesting_bombs_are_refused_without_overflowing`; `crl::crl_with_a_huge_entry_count_and_huge_declared_lengths`; `crl::crl_error_offsets_stay_inside_the_input` |
+| [ok] | CRL extensions: cRLNumber, deltaCRLIndicator, issuingDistributionPoint (the at-most-one-TRUE rule), and authorityKeyIdentifier and freshestCRL reuse. Depends on: extensions::authority_key_identifier_rules. | RFC 5280 §A.2 (read); §5.2 (read) | `crl::crl_extensions` |
+| [ok] | CRL entry extensions: reasonCode (the ENUMERATED values of A.2, with 7 unassigned), invalidityDate, certificateIssuer, holdInstructionCode. Depends on: time::unix_seconds_match_python_timegm. | RFC 5280 §A.2 (`CRLReason`, `InvalidityDate`, read); §5.3 (read) | `crl::crl_entry_extensions` |
+| [ok] | The RFC 5280 C.4 CRL (rebuilt from the dump, as C.1 was) and OpenSSL-generated CRLs compared with `openssl crl -text`. Depends on: reader::rfc_5280_c1_certificate_is_read_field_by_field. | RFC 5280 §C.4 (read) | `crl::crl_fixtures_and_oracles` |
 
 ### M7 Names, display and profile checks
 

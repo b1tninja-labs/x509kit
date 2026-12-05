@@ -17,6 +17,7 @@
 
 pub mod algorithms_more;
 mod cert;
+pub mod crl;
 mod der;
 pub mod display;
 mod error;

@@ -85,6 +85,11 @@ pub enum StructureKind {
     NotPositive,
     /// The key bits of an algorithm whose public key has one fixed length (Ed25519, X448, ML-DSA) are another length.
     KeyLength,
+    /// More than one of `onlyContainsUserCerts`, `onlyContainsCACerts` and `onlyContainsAttributeCerts` is
+    /// `TRUE`. RFC 5280 A.2 (`IssuingDistributionPoint`).
+    ConflictingScope,
+    /// An `ENUMERATED` value the type does not list (for `CRLReason`, 7 and everything past 10). RFC 5280 A.2.
+    EnumerationValue,
 }
 
 impl Error {
@@ -139,6 +144,8 @@ impl fmt::Display for StructureKind {
             Self::PointFormat => "elliptic curve point does not start with 02, 03 or 04",
             Self::NotPositive => "integer is zero or negative",
             Self::KeyLength => "the key has a length the algorithm does not allow",
+            Self::ConflictingScope => "more than one of the three only-contains flags is TRUE",
+            Self::EnumerationValue => "enumerated value is not one the type lists",
         })
     }
 }

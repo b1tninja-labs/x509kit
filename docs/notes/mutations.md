@@ -84,6 +84,26 @@ were re-run: all killed. No survivors, no timeouts.
 
 Not mutated: `Display` formatting beyond the names asserted, `PssParams::decode` offsets inside the explicit tags (one offset
 assertion covers the hash parameter case only).
+## CRL reader (2026-12-04)
+
+34 mutants, one at a time, each applied alone to `src/crl.rs` or `src/ext.rs` and reverted (`CARGO_TARGET_DIR=D:/temp/x509kit-crl-mut-target`, 120 s cap, `cargo test --test crl`, harness `D:/temp/x509kit-crl-mut/run.py`, outside the repository). The first run left one survivor and two mutants whose patterns did not apply (a CRLF source line, a stale pattern); the survivor got a new assertion in `crl_extensions`, the two were re-run with corrected patterns. Every mutant is killed; none survives, one (iterator that never advances) was killed by timeout.
+
+| Mutant | Killed by |
+|---|---|
+| version 2 also accepted as 3; entry extensions, or `crlExtensions`, allowed without a version; entry version rule bypassed in `revoked_list` | `crl::tbs_cert_list_reader` |
+| empty `revokedCertificates` accepted; empty issuer accepted; signature algorithm equality unchecked | `crl::tbs_cert_list_reader` |
+| entry extension cap (`MAX_ENTRY_EXTENSIONS`) removed; bare entry extension list not checked (duplicates, empty) | `crl::revoked_entries_iterate_lazily_and_work_is_bounded` |
+| conflict rule `> 1` -> `> 2`; encoded default boolean accepted; user-certs flag read with the CA tag; `onlySomeReasons` not a named bit list; relative-name tag changed; `isEmptyScope` ignoring `indirectCRL` | `crl::crl_extensions` (the tag swap also `crl_fixtures_and_oracles`) |
+| value 7 accepted as a reason; 9 mapped to the wrong reason; invalidity date accepted as any `Time` | `crl::crl_entry_extensions` |
+| ENUMERATED tag 10 -> 2 | `crl_entry_extensions`, `crl_fixtures_and_oracles`, `tbs_cert_list_reader`, `revoked_entries...` |
+| negative CRL number accepted; profile length 20 -> 21 and -> 19; `to_u64` length 8 -> 9 | `crl::crl_extensions` |
+| an unparsed extension with the asked identifier reads as absent (fail-open) | `crl_extensions`, `revoked_entries...`, `crl_nesting_bombs...` |
+| arcs of cRLNumber (20 -> 21), freshestCRL (46 -> 47), holdInstructionCode (23 -> 24), invalidityDate (24 -> 25) | `crl_fixtures_and_oracles` and the constant asserts |
+| `RevokedCertificates::is_empty` inverted | `tbs_cert_list_reader`, `revoked_entries...`, `crl_fixtures_and_oracles` |
+| delta indicator dispatched as a CRL number; freshestCRL not dispatched | `crl::crl_extensions` |
+| revoked-entry iterator does not advance | timeout (120 s) |
+
+Not mutated: the hostile sweeps' own bounds (they assert that nothing panics, which no single mutant of the readers exercises except a panic introduced on purpose), `src/error.rs` text, berkit.
 
 ## M4 extensions (2026-12-05)
 
