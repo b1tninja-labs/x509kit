@@ -28,12 +28,13 @@ A single crate: `Cargo.toml`, `src/`, `tests/`, with one sibling path dependency
 ## Tests (`tests/`)
 
 Integration tests use only the public API. `tests/common/mod.rs` is a small DER writer for building and breaking
-certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_more.rs` and `ext_more_hostile.rs` test the M4 decoders. Ignored stubs for the open rows are in
+certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_more.rs` and `ext_more_hostile.rs` test the M4 decoders. `audit.rs` holds the tests that kill the mutants the earlier suites missed (`docs/notes/audit.md`). Ignored stubs for the open rows are in
 `algorithms.rs`, `crl.rs`, `names_more.rs` and `oracles_more.rs`. `roadmap_rows.rs`, `nostd.rs` and
 `docs_sync.rs` check the matrix, the build constraints and the documentation.
 
 ## Notes (`docs/notes/`)
 
+- `audit.md`: the mutation audit of all of `src` (`tests/audit.rs`), the survivors, the equivalents and the second reader of the OID table.
 - `algorithms.md`: the algorithm identifiers, named curves, PSS parameters and the parameter rules per algorithm, with what is unverified.
 - `crl.md`: what the CRL reader checks, how its work is bounded, and what it leaves to a validator.
 - `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
