@@ -405,7 +405,7 @@ fn revoked_list<'a>(
 /// value in its octet string, an encoded default `critical` under a strict policy) is an error, not an absent
 /// extension: a CRL whose `issuingDistributionPoint` is garbage must not read as one that has none.
 fn locate<'a>(exts: &Extensions<'a>, arcs: &[u64]) -> Result<Option<ParsedExtension<'a>>, Error> {
-    for e in exts.iter() {
+    for e in exts {
         match e {
             Extension::Parsed(p) if oids::is(&p.oid, arcs) => return Ok(Some(p)),
             Extension::Unparsed { encoding } if unparsed_is(encoding, arcs) => {
@@ -553,6 +553,8 @@ impl<'a> CrlNumber<'a> {
 }
 
 /// `IssuingDistributionPoint`. RFC 5280 5.2.5 and A.2.
+// The four booleans are the four BOOLEAN components of the ASN.1 type, in its order.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IssuingDistributionPoint<'a> {
     /// `distributionPoint [0]`.

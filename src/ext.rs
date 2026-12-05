@@ -14,6 +14,10 @@ use crate::extvals::{
     AuthorityInfoAccess, AuthorityKeyIdentifier, BasicConstraints, CertificatePolicies,
     CrlDistributionPoints, ExtendedKeyUsage, KeyUsage, NameConstraints,
 };
+use crate::extvals_more::{
+    InhibitAnyPolicy, NoRevAvail, PolicyConstraints, PolicyMappings, PrivateKeyUsagePeriod,
+    SubjectDirectoryAttributes,
+};
 use crate::general_name::GeneralNames;
 use crate::oids;
 use crate::policy::Policy;
@@ -148,6 +152,22 @@ pub enum Decoded<'a> {
     CrlDistributionPoints(CrlDistributionPoints<'a>),
     /// `authorityInfoAccess`: structure only.
     AuthorityInfoAccess(AuthorityInfoAccess<'a>),
+    /// `policyMappings`: structure only.
+    PolicyMappings(PolicyMappings<'a>),
+    /// `policyConstraints`.
+    PolicyConstraints(PolicyConstraints),
+    /// `inhibitAnyPolicy`.
+    InhibitAnyPolicy(InhibitAnyPolicy),
+    /// `subjectInfoAccess`: the same type as `authorityInfoAccess`.
+    SubjectInfoAccess(AuthorityInfoAccess<'a>),
+    /// `freshestCRL`: the same type as `cRLDistributionPoints`.
+    FreshestCrl(CrlDistributionPoints<'a>),
+    /// `privateKeyUsagePeriod`.
+    PrivateKeyUsagePeriod(PrivateKeyUsagePeriod<'a>),
+    /// `subjectDirectoryAttributes`.
+    SubjectDirectoryAttributes(SubjectDirectoryAttributes<'a>),
+    /// `noRevAvail` (RFC 9608).
+    NoRevAvail(NoRevAvail),
     /// Not decoded by this crate: the value stays in [`ParsedExtension::value`].
     Raw,
 }
@@ -184,6 +204,22 @@ impl<'a> ParsedExtension<'a> {
             Decoded::CrlDistributionPoints(CrlDistributionPoints::decode(v, policy)?)
         } else if is(oids::AUTHORITY_INFO_ACCESS) {
             Decoded::AuthorityInfoAccess(AuthorityInfoAccess::decode(v, policy)?)
+        } else if is(oids::POLICY_MAPPINGS) {
+            Decoded::PolicyMappings(PolicyMappings::decode(v, policy)?)
+        } else if is(oids::POLICY_CONSTRAINTS) {
+            Decoded::PolicyConstraints(PolicyConstraints::decode(v, policy)?)
+        } else if is(oids::INHIBIT_ANY_POLICY) {
+            Decoded::InhibitAnyPolicy(InhibitAnyPolicy::decode(v, policy)?)
+        } else if is(oids::SUBJECT_INFO_ACCESS) {
+            Decoded::SubjectInfoAccess(AuthorityInfoAccess::decode(v, policy)?)
+        } else if is(oids::FRESHEST_CRL) {
+            Decoded::FreshestCrl(CrlDistributionPoints::decode(v, policy)?)
+        } else if is(oids::PRIVATE_KEY_USAGE_PERIOD) {
+            Decoded::PrivateKeyUsagePeriod(PrivateKeyUsagePeriod::decode(v, policy)?)
+        } else if is(oids::SUBJECT_DIRECTORY_ATTRIBUTES) {
+            Decoded::SubjectDirectoryAttributes(SubjectDirectoryAttributes::decode(v, policy)?)
+        } else if is(oids::NO_REV_AVAIL) {
+            Decoded::NoRevAvail(NoRevAvail::decode(v, policy)?)
         } else {
             Decoded::Raw
         })

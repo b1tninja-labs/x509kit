@@ -17,3 +17,7 @@ Bounds: the library allocates nothing. Stack use is berkit's explicit-stack read
 buffers (`display` keeps a 256-slot table of RDNs, 4 KiB). Time: the duplicate extension check is quadratic in the number
 of extensions, capped by `max_extensions` (1024); the renderer is linear in the name (one count, one skip, at most 256
 printed). Not measured: a 16 MiB certificate's wall-clock time.
+
+`tests/ext_more_hostile.rs` applies the same sweeps (every prefix, every bit flip, 40,000 random mutations, nesting bombs to 5,000 and 50,000
+levels on a 256 KiB stack, 5,000-element lists) to the M4 decoders and the two name and qualifier accessors, seeded with a valid value of each and with every
+extension of `ec_full.der` and `ext_more.der`; the decoders allocate nothing, and a list is walked once per iteration.

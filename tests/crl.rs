@@ -1115,7 +1115,9 @@ fn hex_upper(b: &[u8]) -> String {
 }
 
 fn text(name: &str) -> String {
-    String::from_utf8(fixture(name)).unwrap()
+    String::from_utf8(fixture(name))
+        .unwrap()
+        .replace("\r\n", "\n")
 }
 
 /// What `openssl crl -text` says about one revoked entry, in order of appearance.
