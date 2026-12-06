@@ -43,7 +43,10 @@ fn spki(arcs: &[u64], params: Option<&[u8]>, unused: u8, key: &[u8]) -> Vec<u8> 
 }
 
 fn ossl(file: &str) -> String {
-    String::from_utf8(fixture(&format!("pq/{file}.txt"))).unwrap()
+    // The working tree may carry CRLF (core.autocrlf); the dumps are compared as LF text.
+    String::from_utf8(fixture(&format!("pq/{file}.txt")))
+        .unwrap()
+        .replace("\r\n", "\n")
 }
 
 /// The hex block that follows `marker` in `openssl x509 -text` output.
