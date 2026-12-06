@@ -92,6 +92,7 @@ struct ReadmeDoctests;
 
 pub mod algorithms_more;
 mod cert;
+pub mod cnsa2;
 pub mod crl;
 mod der;
 pub mod display;
@@ -104,6 +105,7 @@ mod keys;
 mod name;
 pub mod oids;
 mod policy;
+pub mod pq;
 pub mod profile;
 mod spki;
 mod time;
@@ -121,5 +123,9 @@ pub use general_name::{GeneralName, GeneralNameIter, GeneralNames};
 pub use keys::{Curve, EcPublicKey, PointForm, RsaPublicKey};
 pub use name::{Attribute, AttributeValue, Attributes, Name, Rdn, Rdns};
 pub use policy::Policy;
+pub use pq::{
+    KeyUsageVerdict, MlKemLevel, PqAlgorithm, PqPublicKey, SlhDsaFamily, SlhDsaParams,
+    SlhDsaPreHash, SlhDsaSecurity, SlhDsaSpeed,
+};
 pub use spki::{AlgorithmIdentifier, KeyKind, SubjectPublicKeyInfo};
 pub use time::{Civil, Time, TimeKind, Validity, civil_from_days, days_from_civil};

@@ -105,3 +105,23 @@ removed before it is encoded", NOTE 2: a value with no 1 bit is encoded with len
 §22.7 (a `NamedBitList` lets encoding rules add or remove trailing 0 bits) were read through `itu_read` on 2026-12-05; the
 primarysource index that failed on 2026-12-04 (table above) read this time. Clauses 10 and 11 of X.690 were listed
 (`itu_outline`): no restriction on `INTEGER` or `NULL`.
+
+## Read for the post-quantum keys and identifiers (2026-12-06)
+
+All through `rfc_read` / `nist_read` on 2026-12-06; `rfc_info` says current for each RFC named as such.
+
+| Source | What was read | Used for |
+|---|---|---|
+| RFC 9881 (current; 2 errata: eid 8699 changes the Appendix A size of ML-DSA-87 from 2602 to 2592, which §4 already says; eid 8700 editorial) | §2 lines 114-153 (OIDs, parameters MUST be absent), §3 lines 154-241 (signature, parameters absent, empty context), §4 lines 242-318 (raw key, sizes 1312/1952/2592), §5 lines 319-357 (key usage), §6 lines 358-470 (private key CHOICE), Appendix B lines 874-906 (Table 2: signatures 2420, 3309, 4627) | ML-DSA |
+| RFC 9935 (current; 2 errata on file, 0 verified) | §3 lines 116-154 (OIDs 2.16.840.1.101.3.4.4.1 to .3, parameters MUST be absent), §4 lines 155-224 (SPKI, 800/1184/1568), §5 lines 225-233 (keyEncipherment the only usage), §6-§8 lines 234-403 (private key, seed 64), Appendix A-B lines 546-695 (Table 1) | ML-KEM |
+| RFC 9909 (current; 2 errata on file, 0 verified) | §3 lines 148-253 (24 OIDs, parameters MUST be absent), §4 lines 254-331 (signature is `R \|\| SIG_FORS \|\| SIG_HT` in the bit string), §5 lines 332-557 (key `PK.seed \|\| PK.root`, 2n octets), §6 lines 558-592 (key usage), §7 lines 593-642 (private key, 4n), §8 lines 643-691 (pure and Hash identifiers are not interchangeable), Appendix B lines 1208-1273 (Table 1) | SLH-DSA |
+| RFC 9802 (current; 1 editorial erratum) | §3-§7 lines 126-420 (use cases, the three OIDs, parameters MUST be absent, key usage: CA and end entity differ, signature) and Appendix A lines 755-905 (HSS certificate, a test vector, transcribed into `tests/data/pq/rfc9802_appendix_a_hss.pem`; its DER length matches its outer length), Appendix B lines 903-935 (the XMSS key) | HSS, XMSS, XMSS^MT |
+| RFC 9708 (current, obsoletes RFC 8708) | §4 lines 324-366 (HSS public key `u32str(L) \|\| lms_public_key`, key usage, parameters MUST be absent) | HSS key; RFC 8708 is OBSOLETE and was not used |
+| RFC 8554 (informational) | §3.3 lines 498-654 (XDR: type codes 1-4 and 5-9, `lms_key_n32`, `hss_public_key`, `signed_keys<7>`), §4.1 table, §5.3 lines 1152-1203 | HSS key structure |
+| RFC 9858 (informational) | §3 and §4 lines 174-300 (LM-OTS ids 5 to 16, LMS ids 10 to 24, `m`), §5 lines 301-312 | HSS type codes. That the LM-OTS `n` equals the LMS `m` was **not** found stated: it is not checked |
+| RFC 8391 (informational) | §4.1.7 lines 1402-1488 (XMSS public key `OID \|\| root \|\| SEED`), §8 lines 2905-3075 (registries, Tables 7 and 8), §5.3 (parameter table, grep) | XMSS and XMSS^MT type codes and `n`. The XMSS^MT key layout (§4.2.2) was found by search, its table lines not read; the 4-octet width of the type is from the enum values of SP 800-208 B.2 |
+| NIST SP 800-208 | §B.2 and §B.3 lines 2052-2284 (type codes 0x0D to 0x15 for XMSS, 0x21 to 0x38 for XMSS^MT with `n` of 24 and 32) | additional XMSS parameter sets |
+| `draft-jenkins-cnsa2-pkix-profile-08` (2026-12-02; **Internet-Draft, Independent Submission, work in progress, not an RFC**) | read through the owner's note `tlskit/docs/notes/cnsa2.md` and the datatracker text: §4, §6.1 to §6.4, §7.1 to §7.3, §8, §9 | `cnsa2::lint_cnsa2` |
+
+Unread: RFC 9881 Appendix A (the ASN.1 module) and Appendix C (examples), RFC 9935 Appendix C, RFC 9909 Appendix A and C, the private key
+sections' examples, FIPS 203, 204 and 205 themselves (sizes come from the RFC tables), RFC 8391 §5.4 and Appendix C text.

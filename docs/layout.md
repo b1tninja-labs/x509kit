@@ -45,6 +45,7 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 - `dependencies.md`: the sibling `berkit` checkout and why the manifest path looks the way it does.
 - `extensions.md`: how the extension decoders are shaped and what they leave to a validator.
 - `keys.md`: the stand-alone SPKI reader, the RSA and EC key accessors and the RFC 4514 escaper added for the `tlskit-pki` adapter.
+- `pq.md` and `mutations-pq.md`: the post-quantum keys and identifiers and the mutants that checked them.
 - `mutations.md`: the mutants applied to prove the tests can fail, and the survivors.
 - `ci.md`: the CI run recorded for the MSRV and `no_std` row, with its URL, commit and jobs, and what the record does not show.
 - `mutations-profile-bounds.md`: the mutants applied to the `ub-*` size findings and the named-bit-list findings of the profile lint, and to the opt-in Latin-1 Teletex rendering.
@@ -61,3 +62,9 @@ certificates. `tests/data/` holds the fixtures (`docs/notes/oracles.md`). `ext_m
 - `time.md`: validity arithmetic.
 
 Lints are configured in the manifest (`[lints]`), not with `#![...]` attributes scattered in files.
+
+## Post-quantum (2026-12-06)
+
+- `pq.rs`: `PqAlgorithm`, `PqPublicKey`, `MlKemLevel`, the SLH-DSA parameter types, the identifier table (`pq::TABLE`), `SubjectPublicKeyInfo::pq_public_key`, the key usage rule (`key_usage_verdict`). `docs/notes/pq.md`.
+- `cnsa2.rs`: `lint_cnsa2`, the opt-in lint for the CNSA 2.0 certificate profile (an Internet-Draft). `tests/pq.rs` and `tests/cnsa2.rs`; fixtures in `tests/data/pq`.
+- `docs/notes/pq.md` and `docs/notes/mutations-pq.md`: the decisions and the mutants of the post-quantum work.

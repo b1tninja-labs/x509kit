@@ -32,6 +32,7 @@ use crate::general_name::{GeneralName, GeneralNames};
 use crate::name::{AttributeValue, Name};
 use crate::oids;
 use crate::policy::Policy;
+use crate::pq::PqAlgorithm;
 
 /// How firmly the text of the profile puts a rule.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -196,6 +197,16 @@ findings! {
         "The keyUsage bit string keeps a trailing zero bit, which DER removes from a named bit list.";
     ReasonFlagsNotMinimal, "reason-flags-not-minimal", Must, "RFC 5280 4.1 paragraph 11 and A.2 (ReasonFlags); X.690 11.2.2",
         "A reasons bit string of cRLDistributionPoints or freshestCRL keeps a trailing zero bit, which DER removes from a named bit list.";
+    PqPublicKeyInvalid, "pq-public-key-invalid", Must, "RFC 9881 2 and 4, RFC 9935 3 and 4, RFC 9909 3 and 5, RFC 9802 4 and 5",
+        "The subject public key is a post-quantum key whose `AlgorithmIdentifier` carries parameters or whose key bits are not whole octets of the length (or the structure) its parameter set defines.";
+    PqKeyUsageNoSignatureBit, "pq-key-usage-no-signature-bit", Must, "RFC 9881 5 paragraph 1, RFC 9909 6 paragraph 1, RFC 9802 6 paragraphs 1 and 2",
+        "keyUsage is present in a certificate whose subject key is ML-DSA, SLH-DSA, HSS, XMSS or XMSS^MT and asserts none of the signature bits the algorithm requires one of.";
+    PqKeyUsageForbiddenBit, "pq-key-usage-forbidden-bit", Must, "RFC 9881 5 paragraph 3, RFC 9909 6 paragraph 3, RFC 9802 6 paragraphs 1 and 2",
+        "keyUsage asserts a bit that a certificate whose subject key is ML-DSA, SLH-DSA, HSS, XMSS or XMSS^MT must not assert (keyEncipherment, dataEncipherment, keyAgreement, encipherOnly, decipherOnly; for a hash-based end entity also keyCertSign).";
+    MlKemKeyUsage, "ml-kem-key-usage", Must, "RFC 9935 5",
+        "keyUsage is present in a certificate whose subject key is ML-KEM and asserts anything but keyEncipherment alone.";
+    PqSignatureLength, "pq-signature-length", Must, "RFC 9881 Appendix B Table 2, RFC 9909 Appendix B Table 1",
+        "The signatureValue of a certificate signed with ML-DSA or SLH-DSA is not whole octets of the length of the parameter set.";
 }
 
 const _: () = assert!(Finding::ALL.len() <= 64);
@@ -617,6 +628,41 @@ fn structure(cert: &Certificate<'_>, policy: &Policy, out: &mut Findings) {
 
     alt_name(cert, policy, subject_empty, out);
     no_rev_avail(cert, policy, ca, out);
+    post_quantum(cert, ca, ku.map(|(k, _)| k), out);
+}
+
+/// The rules of the post-quantum algorithm RFCs: the subject key's encoding (RFC 9881 2 and 4, RFC 9935 3 and 4,
+/// RFC 9909 3 and 5, RFC 9802 4 and 5), the `keyUsage` bits it allows (RFC 9881 5, RFC 9935 5, RFC 9909 6, RFC 9802 6)
+/// and the length of the signature of a fixed-size scheme (RFC 9881 Appendix B, RFC 9909 Appendix B).
+fn post_quantum(cert: &Certificate<'_>, ca: bool, usage: Option<KeyUsage<'_>>, out: &mut Findings) {
+    let spki = cert.tbs.spki;
+    if let Some(algorithm) = PqAlgorithm::from_oid(&spki.algorithm.oid) {
+        if spki.pq_public_key().is_err() {
+            out.insert(Finding::PqPublicKeyInvalid);
+        }
+        if let Some(usage) = usage {
+            let verdict = algorithm.key_usage_verdict(&usage, ca);
+            if matches!(algorithm, PqAlgorithm::MlKem(_)) {
+                if !verdict.is_ok() {
+                    out.insert(Finding::MlKemKeyUsage);
+                }
+            } else {
+                if verdict.missing_required {
+                    out.insert(Finding::PqKeyUsageNoSignatureBit);
+                }
+                if verdict.forbidden.is_some() {
+                    out.insert(Finding::PqKeyUsageForbiddenBit);
+                }
+            }
+        }
+    }
+    let signature = cert.signature_value;
+    if PqAlgorithm::from_oid(&cert.signature_algorithm.oid)
+        .and_then(PqAlgorithm::signature_octets)
+        .is_some_and(|expected| signature.unused_bits() != 0 || signature.data().len() != expected)
+    {
+        out.insert(Finding::PqSignatureLength);
+    }
 }
 
 /// RFC 9608 3: a certificate that says no revocation information exists is not a CA and points to none.

@@ -140,3 +140,24 @@ test fails on any other disagreement and on a listed one that goes away (`KNOWN`
 agreement shows two readers read the same fields from the same octets; it says nothing about fields neither reads (extension
 values were compared by identifier and flag only), and the pkix tree had uncommitted changes elsewhere (the parser files used
 were not among them).
+
+## Post-quantum fixtures (`tests/data/pq`, 2026-12-06)
+
+OpenSSL 3.5.6 (7 Apr 2026, Git for Windows) is the oracle only; every key is a throwaway generated for the purpose and **not kept** (no
+private key is in the repository). `<name>.txt` is `openssl x509 -inform DER -text -noout` cut after the second `Signature
+Algorithm` line (the signature value is omitted: it is up to 100 KB of hex). OpenSSL's algorithm identifiers equal those of the RFCs
+(`openssl list -signature-algorithms`, `-kem-algorithms`).
+
+| Fixture | Made with |
+|---|---|
+| `mldsa44_ca`, `mldsa65_ca`, `mldsa87_ca` | `genpkey -algorithm ML-DSA-<n>`, `req -x509 -new` with `basicConstraints critical,CA:TRUE`, `keyUsage critical,digitalSignature,keyCertSign,cRLSign`, `subjectKeyIdentifier hash` |
+| `mldsa65_bad_ku` | the same key, `keyUsage critical,digitalSignature,keyEncipherment` (RFC 9881 §5 forbids keyEncipherment; OpenSSL does not check) |
+| `mldsa44_ku_agreement` | ML-DSA-44, `keyUsage critical,keyAgreement` (neither a signature bit nor allowed) |
+| `mlkem512_ee`, `mlkem768_ee`, `mlkem1024_ee` | `genpkey -algorithm ML-KEM-<n>`, `pkey -pubout`, then `x509 -new -force_pubkey` signed by the ML-DSA-65 CA, `keyUsage critical,keyEncipherment` |
+| `mlkem768_bad_ku` | the same with `digitalSignature,keyEncipherment` (RFC 9935 §5 wants keyEncipherment only) |
+| `slhdsa_{sha2,shake}-{128,192,256}{s,f}` (12) | `genpkey -algorithm SLH-DSA-<name>`, `req -x509`, `keyUsage critical,digitalSignature,keyCertSign` |
+| `rfc9802_appendix_a_hss.pem` | not OpenSSL: the certificate printed in RFC 9802 Appendix A, transcribed (OpenSSL 3.5.6 cannot make HSS or XMSS keys) |
+
+Tests compare this crate's key octets with OpenSSL's `pub:` (ML-DSA, SLH-DSA) and `ek:` (ML-KEM) blocks and its name with `Public Key
+Algorithm:`. The HashSLH-DSA identifiers, HSS (other than the RFC's certificate), XMSS and XMSS^MT have no OpenSSL fixture: they are tested with the
+DER writer of `tests/common`. OpenSSL does not make HashSLH-DSA certificates at all.

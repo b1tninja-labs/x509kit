@@ -651,14 +651,22 @@ fn no_rev_avail_excludes_cas_and_revocation_pointers() {
 #[test]
 fn the_catalogue_is_consistent() {
     let all = Finding::ALL;
-    assert_eq!(all.len(), 51);
+    assert_eq!(all.len(), 56);
     for (i, a) in all.iter().enumerate() {
         assert!(
             a.id().chars().all(|c| c.is_ascii_lowercase() || c == '-'),
             "{a:?}"
         );
         assert!(
-            a.anchor().starts_with("RFC 5280 ") || a.anchor().starts_with("RFC 9608 "),
+            [
+                "RFC 5280 ",
+                "RFC 9608 ",
+                "RFC 9881 ",
+                "RFC 9935 ",
+                "RFC 9909 "
+            ]
+            .iter()
+            .any(|p| a.anchor().starts_with(p)),
             "{a:?}"
         );
         assert!(a.description().ends_with('.'), "{a:?}");

@@ -22,6 +22,7 @@ use crate::display::Oid;
 use crate::error::{Error, StructureKind};
 use crate::keys::{Curve, EcPublicKey, PointForm, RsaPublicKey, offset_in, positive, rebase};
 use crate::oids::{self, Known};
+use crate::pq::{MlKemLevel, PqAlgorithm, SlhDsaParams};
 use crate::spki::{AlgorithmIdentifier, SubjectPublicKeyInfo, algorithm};
 
 const NULL: &[u8] = &[0x05, 0x00];
@@ -67,6 +68,7 @@ pub fn name(oid: &ObjectIdentifier<'_>) -> Option<&'static str> {
     TABLE
         .iter()
         .chain(CURVE_TABLE)
+        .chain(crate::pq::TABLE)
         .find(|k| oids::is(oid, k.arcs))
         .map(|k| k.name)
         .or_else(|| oids::name(oid))
@@ -550,6 +552,16 @@ pub enum KeyType<'a> {
     X448,
     /// `id-ml-dsa-*`.
     MlDsa(MlDsaLevel),
+    /// `id-alg-ml-kem-*` (RFC 9935): a key encapsulation key, never a signature key.
+    MlKem(MlKemLevel),
+    /// `id-slh-dsa-*` and `id-hash-slh-dsa-*` (RFC 9909).
+    SlhDsa(SlhDsaParams),
+    /// `id-alg-hss-lms-hashsig` (RFC 9802 4.1).
+    Hss,
+    /// `id-alg-xmss-hashsig` (RFC 9802 4.2).
+    Xmss,
+    /// `id-alg-xmssmt-hashsig` (RFC 9802 4.3).
+    XmssMt,
 }
 
 /// The padding of an RSA signature scheme.
@@ -593,6 +605,15 @@ pub enum SignatureScheme<'a> {
     Ed448,
     /// `id-ml-dsa-*` (RFC 9881 3).
     MlDsa(MlDsaLevel),
+    /// `id-slh-dsa-*` and `id-hash-slh-dsa-*` (RFC 9909 3 and 4): the parameter set says whether it is pure or
+    /// HashSLH-DSA and with which pre-hash.
+    SlhDsa(SlhDsaParams),
+    /// `id-alg-hss-lms-hashsig` (RFC 9802 7.1): a stateful hash-based signature over the whole message.
+    Hss,
+    /// `id-alg-xmss-hashsig` (RFC 9802 7.2).
+    Xmss,
+    /// `id-alg-xmssmt-hashsig` (RFC 9802 7.3).
+    XmssMt,
     /// An algorithm this module has no entry for; the identifier is kept in [`SignatureAlgorithm::identifier`].
     Unknown,
 }
@@ -783,10 +804,18 @@ impl<'a> SignatureAlgorithm<'a> {
             .iter()
             .find(|e| oids::is(&identifier.oid, e.arcs))
         else {
-            return Ok(Self {
-                identifier,
-                scheme: SignatureScheme::Unknown,
-            });
+            // RFC 9909 4 paragraph 5, RFC 9802 7 paragraph 1: the parameters MUST be absent.
+            let scheme = match PqAlgorithm::from_oid(&identifier.oid) {
+                Some(PqAlgorithm::SlhDsa(p)) => SignatureScheme::SlhDsa(p),
+                Some(PqAlgorithm::Hss) => SignatureScheme::Hss,
+                Some(PqAlgorithm::Xmss) => SignatureScheme::Xmss,
+                Some(PqAlgorithm::XmssMt) => SignatureScheme::XmssMt,
+                _ => SignatureScheme::Unknown,
+            };
+            if scheme != SignatureScheme::Unknown {
+                Rule::Absent.check(&identifier)?;
+            }
+            return Ok(Self { identifier, scheme });
         };
         entry.rule.check(&identifier)?;
         let scheme = match entry.kind {
@@ -830,6 +859,10 @@ impl<'a> SignatureAlgorithm<'a> {
             SignatureScheme::Ed25519 => KeyType::Ed25519,
             SignatureScheme::Ed448 => KeyType::Ed448,
             SignatureScheme::MlDsa(l) => KeyType::MlDsa(l),
+            SignatureScheme::SlhDsa(p) => KeyType::SlhDsa(p),
+            SignatureScheme::Hss => KeyType::Hss,
+            SignatureScheme::Xmss => KeyType::Xmss,
+            SignatureScheme::XmssMt => KeyType::XmssMt,
             SignatureScheme::Unknown => return None,
         })
     }
@@ -1006,7 +1039,14 @@ impl<'a> SubjectPublicKeyInfo<'a> {
         } else if is(ID_ML_DSA_87) {
             KeyType::MlDsa(MlDsaLevel::L87)
         } else {
-            return None;
+            match PqAlgorithm::from_oid(oid)? {
+                PqAlgorithm::MlDsa(l) => KeyType::MlDsa(l),
+                PqAlgorithm::MlKem(l) => KeyType::MlKem(l),
+                PqAlgorithm::SlhDsa(p) => KeyType::SlhDsa(p),
+                PqAlgorithm::Hss => KeyType::Hss,
+                PqAlgorithm::Xmss => KeyType::Xmss,
+                PqAlgorithm::XmssMt => KeyType::XmssMt,
+            }
         })
     }
 
@@ -1107,7 +1147,7 @@ impl<'a> SubjectPublicKeyInfo<'a> {
     }
 }
 
-fn parameters_error_offset(alg: &AlgorithmIdentifier<'_>) -> usize {
+pub(crate) fn parameters_error_offset(alg: &AlgorithmIdentifier<'_>) -> usize {
     alg.parameters
         .map_or(alg.encoding.len(), |p| offset_in(alg.encoding, p))
 }
